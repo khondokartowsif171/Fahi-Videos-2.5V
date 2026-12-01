@@ -39,6 +39,8 @@ import {
   MCPTRY_BADGE_URL,
   MCPRUSH_LISTING_URL,
   MCPRUSH_BADGE_URL,
+  SEALKEEPER_LISTING_URL,
+  SEALKEEPER_BADGE_URL,
   type LiveMcpDirectoryStatus,
 } from '@/lib/mcp-directory-status';
 
@@ -466,6 +468,23 @@ export default function McpConfigHub() {
                     </span>
                     <ExternalLink className="w-2.5 h-2.5" />
                   </a>
+                  <span className="text-slate-600">·</span>
+                  <a
+                    href={SEALKEEPER_LISTING_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-bold text-emerald-300 hover:text-emerald-200 hover:underline"
+                  >
+                    <span>
+                      {directoryStatus?.sealkeeper?.level &&
+                      directoryStatus.sealkeeper.level !== 'none'
+                        ? `SealKeeper (${directoryStatus.sealkeeper.level.toUpperCase()})`
+                        : directoryStatus?.sealkeeper?.ownerVerified
+                        ? 'SealKeeper (Verified)'
+                        : 'SealKeeper'}
+                    </span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
                 </div>
               </div>
             </div>
@@ -886,6 +905,13 @@ export default function McpConfigHub() {
                     mcprush Grade {directoryStatus.mcprush.grade}
                   </span>
                 )}
+                {directoryStatus?.sealkeeper?.ownerVerified && (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-cyan-500/15 border border-cyan-400/35 text-cyan-200">
+                    {directoryStatus.sealkeeper.level && directoryStatus.sealkeeper.level !== 'none'
+                      ? `SealKeeper ${directoryStatus.sealkeeper.level.toUpperCase()} SEAL · Owner Verified`
+                      : 'SealKeeper · Owner Verified'}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-400 mt-1 leading-relaxed">
                 Listed &amp; verified on the official GitHub Model Context Protocol Registry,{' '}
@@ -903,7 +929,7 @@ export default function McpConfigHub() {
                     ]
                       .filter(Boolean)
                       .join(' · ')}
-                    ), and{' '}
+                    ),{' '}
                     <span className="text-slate-200 font-semibold">
                       mcptry.com (
                       {directoryStatus.mcptry.rankScore !== null
@@ -924,10 +950,32 @@ export default function McpConfigHub() {
                         : 'Live Rank & Uptime Monitor'}
                       )
                     </span>
+                    , and{' '}
+                    <span className="text-cyan-200 font-semibold">
+                      SealKeeper (
+                      {directoryStatus?.sealkeeper?.reachable
+                        ? [
+                            directoryStatus.sealkeeper.ownerVerified ? 'Owner Verified' : null,
+                            directoryStatus.sealkeeper.uptimePct !== null
+                              ? `${directoryStatus.sealkeeper.uptimePct}% uptime`
+                              : null,
+                            directoryStatus.sealkeeper.checksOk !== null &&
+                            directoryStatus.sealkeeper.checksTotal !== null
+                              ? `${directoryStatus.sealkeeper.checksOk}/${directoryStatus.sealkeeper.checksTotal} checks`
+                              : null,
+                            directoryStatus.sealkeeper.hiddenTextFound === false
+                              ? 'No hidden text'
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : 'Cryptographic Trust Registry'}
+                      )
+                    </span>
                     .
                   </>
                 ) : (
-                  'mcprush.com (16 AI Clients), and mcptry.com (Live Rank & Uptime Monitor).'
+                  'mcprush.com (16 AI Clients), mcptry.com (Live Rank & Uptime Monitor), and SealKeeper (Cryptographic Trust Registry).'
                 )}
               </p>
 
@@ -943,10 +991,45 @@ export default function McpConfigHub() {
                   ))}
                 </div>
               )}
+
+              {/* Machine-Readable SEP-1649 Discovery & Cryptographic Provenance Strip */}
+              <div className="flex items-center gap-2 flex-wrap mt-2.5 text-[10px] font-mono">
+                <a
+                  href={`${studioBase}/.well-known/mcp/server-card.json`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-400/25 text-cyan-300 hover:bg-cyan-500/20 transition-colors"
+                >
+                  <span>/.well-known/mcp/server-card.json</span>
+                  <ExternalLink className="w-2.5 h-2.5" />
+                </a>
+                {directoryStatus?.sealkeeper?.did && (
+                  <span
+                    className="px-2 py-0.5 rounded-md bg-white/[0.03] border border-white/10 text-slate-400 truncate max-w-[260px]"
+                    title={directoryStatus.sealkeeper.did}
+                  >
+                    Ed25519 DID: {directoryStatus.sealkeeper.did.slice(0, 26)}…
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
+            <a
+              href={SEALKEEPER_LISTING_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-xs font-bold text-cyan-200 transition-colors"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-cyan-300" />
+              <span>
+                {directoryStatus?.sealkeeper?.ownerVerified
+                  ? 'SealKeeper Verified Profile'
+                  : 'SealKeeper Trust Profile'}
+              </span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
             <a
               href={MCPRUSH_LISTING_URL}
               target="_blank"
@@ -987,22 +1070,40 @@ export default function McpConfigHub() {
         </div>
 
         <div className="shrink-0 flex flex-col items-start lg:items-end gap-3">
-          <a
-            href={MCPTRY_LISTING_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-emerald-400/40 transition-colors"
-            title="Live mcptry Status & Score Badge"
-          >
-            <img
-              width={133}
-              height={20}
-              src={MCPTRY_BADGE_URL}
-              alt="mcptry status and rank score badge"
-              loading="lazy"
-              className="block h-5 w-auto"
-            />
-          </a>
+          <div className="flex items-center gap-2 flex-wrap justify-start lg:justify-end">
+            <a
+              href={SEALKEEPER_LISTING_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-cyan-400/40 transition-colors"
+              title="Live SealKeeper Cryptographic Trust SEAL Badge"
+            >
+              <img
+                width={217}
+                height={20}
+                src={SEALKEEPER_BADGE_URL}
+                alt="SealKeeper verified trust SEAL badge"
+                loading="lazy"
+                className="block h-5 w-auto"
+              />
+            </a>
+            <a
+              href={MCPTRY_LISTING_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-emerald-400/40 transition-colors"
+              title="Live mcptry Status & Score Badge"
+            >
+              <img
+                width={133}
+                height={20}
+                src={MCPTRY_BADGE_URL}
+                alt="mcptry status and rank score badge"
+                loading="lazy"
+                className="block h-5 w-auto"
+              />
+            </a>
+          </div>
           <a
             href={MCPRUSH_LISTING_URL}
             target="_blank"

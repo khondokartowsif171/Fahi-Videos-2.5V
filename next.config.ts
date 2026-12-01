@@ -20,6 +20,22 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
+  async rewrites() {
+    return [
+      {
+        source: '/.well-known/mcp/server-card.json',
+        destination: '/api/mcp/server-card',
+      },
+      {
+        source: '/.well-known/mcp.json',
+        destination: '/api/mcp/server-card',
+      },
+      {
+        source: '/health',
+        destination: '/api/health',
+      },
+    ];
+  },
 };
 
 export default nextConfig;

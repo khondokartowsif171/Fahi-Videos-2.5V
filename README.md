@@ -1,6 +1,7 @@
 # 🎬 Fahi Videos 2.5V — Professional Free Core Video Studio & World-Class MCP Connector
 
 [![mcptry](https://mcptry.com/badge/io.github.khondokartowsif171/fahi-videos-mcp)](https://mcptry.com/servers/io.github.khondokartowsif171/fahi-videos-mcp)
+[![SealKeeper SEAL](https://api.sealkeeper.run/v1/agents/MIievIndNG7UC2kGe4EIGXEhwwV3mJ-kaO-_chyTrDY/badge.svg)](https://sealkeeper.run/agents/auraajenticai.cloud/fahi-videos-auraajenticai-cloud)
 
 [![Fahi-Videos MCP server](https://mcprush.com/badge/fahi-videos-mcp/card.svg)](https://mcprush.com/to/fahi-videos-mcp?ref=badge)
 
@@ -8,7 +9,8 @@
 
 Live Web App: **[https://fahi-videos.auraajenticai.cloud](https://fahi-videos.auraajenticai.cloud)**  
 Live MCP Endpoint: **`https://fahi-videos.auraajenticai.cloud/mcp`** (`v2.6.0`)  
-Official Directories: **[mcprush](https://mcprush.com/khondokartowsif171/fahi-videos-mcp)** · **[mcptry (100/100)](https://mcptry.com/servers/io.github.khondokartowsif171/fahi-videos-mcp)**
+Machine-Readable Discovery: **[`/.well-known/mcp/server-card.json`](https://fahi-videos.auraajenticai.cloud/.well-known/mcp/server-card.json)** · **[`/health`](https://fahi-videos.auraajenticai.cloud/health)**  
+Official Directories: **[mcprush](https://mcprush.com/khondokartowsif171/fahi-videos-mcp)** · **[mcptry (100/100)](https://mcptry.com/servers/io.github.khondokartowsif171/fahi-videos-mcp)** · **[SealKeeper (Owner Verified)](https://sealkeeper.run/agents/auraajenticai.cloud/fahi-videos-auraajenticai-cloud)**
 
 ---
 

@@ -1,8 +1,8 @@
 /**
  * lib/mcp-directory-status.ts
  *
- * Fetches and parses real-time directory verification stats from mcptry.com
- * and mcprush.com with zero hardcoded fallback scores.
+ * Fetches and parses real-time directory verification stats from mcptry.com,
+ * mcprush.com, and sealkeeper.run with zero hardcoded fallback scores.
  */
 
 export const MCPTRY_LISTING_URL =
@@ -13,6 +13,14 @@ export const MCPRUSH_LISTING_URL =
   'https://mcprush.com/khondokartowsif171/fahi-videos-mcp';
 export const MCPRUSH_BADGE_URL =
   'https://mcprush.com/badge/fahi-videos-mcp/card.svg';
+export const SEALKEEPER_AGENT_ID =
+  'MIievIndNG7UC2kGe4EIGXEhwwV3mJ-kaO-_chyTrDY';
+export const SEALKEEPER_LISTING_URL =
+  'https://sealkeeper.run/agents/auraajenticai.cloud/fahi-videos-auraajenticai-cloud';
+export const SEALKEEPER_BADGE_URL =
+  'https://api.sealkeeper.run/v1/agents/MIievIndNG7UC2kGe4EIGXEhwwV3mJ-kaO-_chyTrDY/badge.svg';
+export const SEALKEEPER_SEAL_API_URL =
+  'https://api.sealkeeper.run/v1/agents/MIievIndNG7UC2kGe4EIGXEhwwV3mJ-kaO-_chyTrDY/seal';
 
 export interface McptrySubscore {
   label: string;
@@ -42,10 +50,28 @@ export interface McprushLiveStatus {
   clientsCount: number | null;
 }
 
+export interface SealkeeperLiveStatus {
+  reachable: boolean;
+  level: string | null;
+  ownerVerified: boolean;
+  ownerVerifiedAt: string | null;
+  ownerProofUrl: string | null;
+  uptimePct: number | null;
+  checksOk: number | null;
+  checksTotal: number | null;
+  toolsCount: number | null;
+  promptsCount: number | null;
+  resourcesCount: number | null;
+  hiddenTextFound: boolean | null;
+  did: string | null;
+  lastCheckedAt: string | null;
+}
+
 export interface LiveMcpDirectoryStatus {
   fetchedAt: string;
   mcptry: McptryLiveStatus;
   mcprush: McprushLiveStatus;
+  sealkeeper: SealkeeperLiveStatus;
 }
 
 function stripTagsToText(input: string): string {
@@ -177,6 +203,53 @@ export function parseMcprushCardSvg(svg: string): Omit<McprushLiveStatus, 'reach
   };
 }
 
+export function parseSealkeeperSealJson(raw: string): Omit<SealkeeperLiveStatus, 'reachable'> {
+  const empty: Omit<SealkeeperLiveStatus, 'reachable'> = {
+    level: null,
+    ownerVerified: false,
+    ownerVerifiedAt: null,
+    ownerProofUrl: null,
+    uptimePct: null,
+    checksOk: null,
+    checksTotal: null,
+    toolsCount: null,
+    promptsCount: null,
+    resourcesCount: null,
+    hiddenTextFound: null,
+    did: null,
+    lastCheckedAt: null,
+  };
+  if (!raw || typeof raw !== 'string') return empty;
+  try {
+    const parsed = JSON.parse(raw);
+    const payload = parsed?.payload && typeof parsed.payload === 'object' ? parsed.payload : parsed;
+    if (!payload || typeof payload !== 'object') return empty;
+
+    const evidenceList = Array.isArray(payload.evidence) ? payload.evidence : [];
+    const mcpCheck = evidenceList.find((e: any) => e?.type === 'mcp_check') ?? evidenceList[0] ?? null;
+    const owner = payload.owner && typeof payload.owner === 'object' ? payload.owner : null;
+
+    return {
+      level: typeof payload.level === 'string' ? payload.level.toLowerCase() : null,
+      ownerVerified: owner?.status === 'verified',
+      ownerVerifiedAt: typeof owner?.verified_at === 'string' ? owner.verified_at : null,
+      ownerProofUrl: typeof owner?.proof?.url === 'string' ? owner.proof.url : null,
+      uptimePct: typeof mcpCheck?.uptime_pct === 'number' ? mcpCheck.uptime_pct : null,
+      checksOk: typeof mcpCheck?.checks_ok === 'number' ? mcpCheck.checks_ok : null,
+      checksTotal: typeof mcpCheck?.checks_total === 'number' ? mcpCheck.checks_total : null,
+      toolsCount: typeof mcpCheck?.definitions?.tools === 'number' ? mcpCheck.definitions.tools : null,
+      promptsCount: typeof mcpCheck?.definitions?.prompts === 'number' ? mcpCheck.definitions.prompts : null,
+      resourcesCount: typeof mcpCheck?.definitions?.resources === 'number' ? mcpCheck.definitions.resources : null,
+      hiddenTextFound:
+        typeof mcpCheck?.hidden_text?.found === 'boolean' ? mcpCheck.hidden_text.found : null,
+      did: typeof parsed?.did === 'string' ? parsed.did : null,
+      lastCheckedAt: typeof mcpCheck?.last_checked_at === 'string' ? mcpCheck.last_checked_at : null,
+    };
+  } catch {
+    return empty;
+  }
+}
+
 async function fetchTextSafe(url: string, accept: string): Promise<string | null> {
   try {
     const res = await fetch(url, {
@@ -195,19 +268,24 @@ async function fetchTextSafe(url: string, accept: string): Promise<string | null
 }
 
 export async function fetchLiveMcpDirectoryStatus(): Promise<LiveMcpDirectoryStatus> {
-  const [badgeSvg, serverHtml, mcprushSvg] = await Promise.all([
+  const [badgeSvg, serverHtml, mcprushSvg, sealkeeperRaw] = await Promise.all([
     fetchTextSafe(MCPTRY_BADGE_URL, 'image/svg+xml,text/plain,*/*'),
     fetchTextSafe(MCPTRY_LISTING_URL, 'text/html,application/xhtml+xml,*/*'),
     fetchTextSafe(MCPRUSH_BADGE_URL, 'image/svg+xml,text/plain,*/*'),
+    fetchTextSafe(SEALKEEPER_SEAL_API_URL, 'application/json,*/*'),
   ]);
 
   const badgeParsed = badgeSvg ? parseMcptryBadgeSvg(badgeSvg) : null;
   const htmlParsed = serverHtml ? parseMcptryServerHtml(serverHtml) : null;
   const mcprushParsed = mcprushSvg ? parseMcprushCardSvg(mcprushSvg) : null;
+  const sealkeeperParsed = sealkeeperRaw ? parseSealkeeperSealJson(sealkeeperRaw) : null;
 
   const rankScore = htmlParsed?.rankScore ?? badgeParsed?.rankScore ?? null;
   const rankMax = htmlParsed?.rankMax ?? badgeParsed?.rankMax ?? null;
   const mcptryReachable = Boolean(badgeSvg || serverHtml) && (rankScore !== null || badgeParsed?.status !== null);
+  const sealkeeperReachable = Boolean(
+    sealkeeperRaw && sealkeeperParsed && (sealkeeperParsed.ownerVerified || sealkeeperParsed.level !== null || sealkeeperParsed.uptimePct !== null)
+  );
 
   return {
     fetchedAt: new Date().toISOString(),
@@ -230,6 +308,22 @@ export async function fetchLiveMcpDirectoryStatus(): Promise<LiveMcpDirectorySta
       version: mcprushParsed?.version ?? null,
       toolsCount: mcprushParsed?.toolsCount ?? null,
       clientsCount: mcprushParsed?.clientsCount ?? null,
+    },
+    sealkeeper: {
+      reachable: sealkeeperReachable,
+      level: sealkeeperParsed?.level ?? null,
+      ownerVerified: sealkeeperParsed?.ownerVerified ?? false,
+      ownerVerifiedAt: sealkeeperParsed?.ownerVerifiedAt ?? null,
+      ownerProofUrl: sealkeeperParsed?.ownerProofUrl ?? null,
+      uptimePct: sealkeeperParsed?.uptimePct ?? null,
+      checksOk: sealkeeperParsed?.checksOk ?? null,
+      checksTotal: sealkeeperParsed?.checksTotal ?? null,
+      toolsCount: sealkeeperParsed?.toolsCount ?? null,
+      promptsCount: sealkeeperParsed?.promptsCount ?? null,
+      resourcesCount: sealkeeperParsed?.resourcesCount ?? null,
+      hiddenTextFound: sealkeeperParsed?.hiddenTextFound ?? null,
+      did: sealkeeperParsed?.did ?? null,
+      lastCheckedAt: sealkeeperParsed?.lastCheckedAt ?? null,
     },
   };
 }

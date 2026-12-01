@@ -67,7 +67,11 @@ const {
   parseMcptryBadgeSvg,
   parseMcptryServerHtml,
   parseMcprushCardSvg,
+  parseSealkeeperSealJson,
+  SEALKEEPER_BADGE_URL,
+  SEALKEEPER_LISTING_URL,
 } = loadTsModule('lib/mcp-directory-status.ts');
+const { buildMcpServerCard } = loadTsModule('lib/mcp-discovery.ts');
 const {
   DIRECT_MCP_URL,
   MCPRUSH_GW_URL,
@@ -356,9 +360,52 @@ async function rpcCall(method, params, headers = {}) {
 
   const mcpHubSource = fs.readFileSync(path.join(root, 'components', 'McpConfigHub.tsx'), 'utf8');
   assert.ok(!mcpHubSource.includes('89/100'), 'McpConfigHub must not hardcode stale 89/100 score');
+  assert.ok(mcpHubSource.includes('SEALKEEPER_BADGE_URL'), 'McpConfigHub must render SealKeeper badge');
+  assert.ok(mcpHubSource.includes('SEALKEEPER_LISTING_URL'), 'McpConfigHub must link SealKeeper profile');
+
+  // 14. Test SealKeeper live JSON parser + SEP-1649 machine-readable server card
+  const parsedSeal = parseSealkeeperSealJson(JSON.stringify({
+    did: 'did:key:z6MkhiiScesPgnUNPyjux1PeHR6miGWAUwKhyJKhij3FxnYd',
+    payload: {
+      level: 'bronze',
+      owner: {
+        status: 'verified',
+        verified_at: '2026-12-01T21:09:12.774Z',
+        proof: { url: 'https://auraajenticai.cloud/.well-known/sealkeeper-claim.txt' },
+      },
+      evidence: [
+        {
+          type: 'mcp_check',
+          checks_ok: 25,
+          checks_total: 25,
+          uptime_pct: 100,
+          definitions: { tools: 10, prompts: 3, resources: 4 },
+          hidden_text: { found: false },
+          last_checked_at: '2026-12-01T15:56:39.344Z',
+        },
+      ],
+    },
+  }));
+  assert.equal(parsedSeal.level, 'bronze');
+  assert.equal(parsedSeal.ownerVerified, true);
+  assert.equal(parsedSeal.uptimePct, 100);
+  assert.equal(parsedSeal.checksOk, 25);
+  assert.equal(parsedSeal.checksTotal, 25);
+  assert.equal(parsedSeal.hiddenTextFound, false);
+  assert.equal(parsedSeal.toolsCount, 10);
+  assert.equal(parseSealkeeperSealJson('not-json').ownerVerified, false);
+
+  const serverCard = buildMcpServerCard();
+  assert.equal(serverCard.transport.endpoint, 'https://fahi-videos.auraajenticai.cloud/mcp');
+  assert.equal(serverCard.authentication.required, false);
+  assert.equal(serverCard.capabilities.tools.count, 10);
+  assert.equal(serverCard.capabilities.resources.count, 4);
+  assert.equal(serverCard.capabilities.prompts.count, 3);
+  assert.equal(serverCard.verification.sealkeeper.badgeSvgUrl, SEALKEEPER_BADGE_URL);
+  assert.equal(serverCard.verification.sealkeeper.profileUrl, SEALKEEPER_LISTING_URL);
 
   console.log(
-    'PASS: 100% Free-First MCP Connector (Kotha Studio, YT/FB/Insta/TikTok Downloader, CapCut Video Studio, Free Image Fallback, 10 tools, 4 resources, 3 prompts, 16 AI client configs) verified with zero API key.'
+    'PASS: 100% Free-First MCP Connector (Kotha Studio, YT/FB/Insta/TikTok Downloader, CapCut Video Studio, Free Image Fallback, 10 tools, 4 resources, 3 prompts, 16 AI client configs, SealKeeper telemetry & SEP-1649 discovery card) verified with zero API key.'
   );
 })().catch((err) => {
   console.error(err);
