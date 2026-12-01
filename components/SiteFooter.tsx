@@ -12,7 +12,7 @@ interface SiteFooterProps {
 
 /**
  * Persistent site footer displayed across standard FahiVids studio views
- * (Home, Downloader, Thumbnail, MCP Hub) with clickable parent agency links.
+ * (Home, Downloader, Thumbnail, MCP Hub) with clickable parent company links.
  */
 export default function SiteFooter({
   hasMobileBottomNav = true,
@@ -34,10 +34,10 @@ export default function SiteFooter({
               href={AURA_AGENCY_URL}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Aura Tech Solution — Visit auraajenticai.cloud"
+              aria-label="Aura Ajentic Technologies — Visit auraajenticai.cloud"
               className="font-semibold text-slate-200 hover:text-cyan-300 underline decoration-white/20 underline-offset-4 hover:decoration-cyan-400/60 transition-colors"
             >
-              Aura Tech Solution
+              Aura Ajentic Technologies
             </a>
             . All rights reserved.
           </span>
