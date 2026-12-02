@@ -2,7 +2,7 @@ import { embedded, studioContext } from './studio-context';
 import {creativeModel} from './provider-models';
 import { studioProviderRequest, saveStudioJob, getStudioJob, updateStudioJob, idempotentGeneration } from './studio-server';
 import { readLocalAdminConfig } from './admin-config';
-import { buildGeminiTtsPrompt, collectGeminiApiKeyPool } from './charon-voice-profile';
+import { buildGeminiTtsPrompt, collectGeminiApiKeyPool, getGeminiTtsModelChain } from './charon-voice-profile';
 import { GoogleGenAI, GenerateVideosOperation } from '@google/genai';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -202,36 +202,39 @@ async function handleAuraCore(req: Request, parts: string[]) {
       if (!keyPool.length) {
         throw new ApiError(503, 'Add a Gemini API key in Fahi Videos API Settings, or set GEMINI_API_KEY on the server.');
       }
+      const ttsModelChain = getGeminiTtsModelChain(process.env.AURA_TTS_MODEL);
       let lastErr: unknown = null;
       for (const candidateKey of keyPool) {
-        try {
-          const ttsAi = aiFor(candidateKey);
-          const ttsModel = await creativeModel(candidateKey, 'tts', process.env.AURA_TTS_MODEL, 'gemini-2.5-flash-preview-tts');
-          const response = await ttsAi.models.generateContent({
-            model: ttsModel,
-            contents: styledPrompt,
-            config: {
-              responseModalities: ['AUDIO'],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
-            },
-          });
-          const audio = response.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data)?.inlineData;
-          if (!audio?.data) throw new ApiError(502, 'No voiceover audio returned.');
-          const bytes = Buffer.from(audio.data, 'base64');
-          const out = audio.mimeType?.includes('wav') ? bytes : wav(bytes);
-          return Response.json({
-            audioBase64: out.toString('base64'),
-            mimeType: 'audio/wav',
-            voiceName,
-            tone,
-            engine: 'gemini-tts',
-            toneProfile: voiceName === 'Charon' && permanentToneLock ? 'charon-tech-review-permanent' : 'standard',
-            freeBuiltIn: !req.headers.get('x-gemini-api-key')?.trim(),
-          });
-        } catch (err: any) {
-          lastErr = err;
-          const msg = String(err?.message || '');
-          if (!/429|quota|RESOURCE_EXHAUSTED|403|PERMISSION_DENIED/i.test(msg)) throw err;
+        const ttsAi = aiFor(candidateKey);
+        for (const ttsModel of ttsModelChain) {
+          try {
+            const response = await ttsAi.models.generateContent({
+              model: ttsModel,
+              contents: styledPrompt,
+              config: {
+                responseModalities: ['AUDIO'],
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+              },
+            });
+            const audio = response.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data)?.inlineData;
+            if (!audio?.data) throw new ApiError(502, 'No voiceover audio returned.');
+            const bytes = Buffer.from(audio.data, 'base64');
+            const out = audio.mimeType?.includes('wav') ? bytes : wav(bytes);
+            return Response.json({
+              audioBase64: out.toString('base64'),
+              mimeType: 'audio/wav',
+              voiceName,
+              tone,
+              model: ttsModel,
+              engine: 'gemini-tts',
+              toneProfile: voiceName === 'Charon' && permanentToneLock ? 'charon-tech-review-permanent' : 'standard',
+              freeBuiltIn: !req.headers.get('x-gemini-api-key')?.trim(),
+            });
+          } catch (err: any) {
+            lastErr = err;
+            const msg = String(err?.message || '');
+            if (!/429|quota|RESOURCE_EXHAUSTED|403|PERMISSION_DENIED|404|NOT_FOUND/i.test(msg)) throw err;
+          }
         }
       }
       throw lastErr || new ApiError(429, 'All built-in Gemini TTS keys reached their daily free quota. Add your own Gemini API key or retry after reset.');

@@ -1,7 +1,7 @@
 import { embedded, studioContext } from './studio-context';
 import { studioProviderRequest, idempotentGeneration } from './studio-server';
 import { readLocalAdminConfig } from './admin-config';
-import { buildGeminiTtsPrompt, collectGeminiApiKeyPool } from './charon-voice-profile';
+import { buildGeminiTtsPrompt, collectGeminiApiKeyPool, getGeminiTtsModelChain } from './charon-voice-profile';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
   createSynthesizedSpeechWav,
@@ -221,13 +221,7 @@ export async function handleKothaTtsGenerate(
   }
   const keyPool = collectGeminiApiKeyPool(req, !embedded(), adminKey);
   if (keyPool.length > 0) {
-    const configuredTts = process.env.AURA_TTS_MODEL?.trim();
-    const ttsModels = Array.from(
-      new Set([
-        ...(configuredTts ? [configuredTts] : []),
-        'gemini-2.5-flash-preview-tts',
-      ])
-    );
+    const ttsModels = getGeminiTtsModelChain(process.env.AURA_TTS_MODEL);
     for (let kIdx = 0; kIdx < keyPool.length; kIdx++) {
       const candidateKey = keyPool[kIdx];
       const keyAi = new GoogleGenAI({

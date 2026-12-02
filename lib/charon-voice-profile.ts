@@ -35,6 +35,23 @@ export function buildGeminiTtsPrompt(
   return `${GENERIC_BANGLA_READ_PREFIX}${cleanText}`;
 }
 
+export const GEMINI_CHARON_TTS_MODELS = [
+  'gemini-2.5-flash-preview-tts',
+  'gemini-3.1-flash-tts-preview',
+  'gemini-3.8-flash-tts',
+  'gemini-3.8-flash-lite-tts',
+] as const;
+
+export function getGeminiTtsModelChain(configuredModel?: string): string[] {
+  const clean = (configuredModel || '').trim();
+  return Array.from(
+    new Set([
+      ...(clean ? [clean] : []),
+      ...GEMINI_CHARON_TTS_MODELS,
+    ])
+  );
+}
+
 export function collectGeminiApiKeyPool(
   req: Request,
   includeServerEnv: boolean,
