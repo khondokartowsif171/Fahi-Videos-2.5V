@@ -129,7 +129,7 @@ export default function App() {
   const [selectedPersonaId, setSelectedPersonaId] =
     useState<VoicePersonaId>('Charon');
   const [isPreviewingVoice, setIsPreviewingVoice] = useState<boolean>(false);
-  const [selectedTone, setSelectedTone] = useState<VoiceTone>('commercial');
+  const [selectedTone, setSelectedTone] = useState<VoiceTone>('explainer');
   const [speechSpeed, setSpeechSpeed] = useState<number>(1.0);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'ready' | 'pending'>(
@@ -293,6 +293,8 @@ export default function App() {
           body: JSON.stringify({
             text: targetScene.banglaScript,
             voiceName: persona.id,
+            tone,
+            permanentToneLock: persona.id === 'Charon',
             stylePrompt: persona.stylePrompt,
             durationSec: estDuration,
             basePitchHz: persona.basePitchHz,
@@ -1188,6 +1190,8 @@ export default function App() {
                         body: JSON.stringify({
                           text: sampleText,
                           voiceName: selectedPersonaId,
+                          tone: 'tech_reviewer',
+                          permanentToneLock: selectedPersonaId === 'Charon',
                           basePitchHz: activePersona.basePitchHz,
                         }),
                       });

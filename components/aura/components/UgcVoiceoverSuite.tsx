@@ -143,19 +143,36 @@ export default function UgcVoiceoverSuite({
     return INITIAL_UGC_TEMPLATES;
   });
 
-  const [selectedTemplate, setSelectedTemplate] = useState<UgcTemplate>(INITIAL_UGC_TEMPLATES[0]);
+  const DEFAULT_TECH_TEMPLATE =
+    INITIAL_UGC_TEMPLATES.find((t) => t.id === 'tech-gadget-review') ||
+    INITIAL_UGC_TEMPLATES[0];
+
+  const [selectedTemplate, setSelectedTemplate] = useState<UgcTemplate>(DEFAULT_TECH_TEMPLATE);
   const [customTopic, setCustomTopic] = useState('');
-  const [selectedTone, setSelectedTone] = useState<'energetic_creator' | 'dhaka_foodie' | 'tech_reviewer' | 'lifestyle_grwm' | 'customer_care_support' | 'positive_testimonial'>('energetic_creator');
-  const [voiceName, setVoiceName] = useState<'Puck' | 'Kore' | 'Aoede' | 'Charon'>('Puck');
+  const [selectedTone, setSelectedTone] = useState<'energetic_creator' | 'dhaka_foodie' | 'tech_reviewer' | 'lifestyle_grwm' | 'customer_care_support' | 'positive_testimonial'>(() => {
+    try {
+      const saved = localStorage.getItem('aura_ugc_permanent_tone');
+      if (saved) return saved as any;
+    } catch {}
+    return 'tech_reviewer';
+  });
+  const [voiceName, setVoiceName] = useState<'Puck' | 'Kore' | 'Aoede' | 'Charon'>(() => {
+    try {
+      const saved = localStorage.getItem('aura_ugc_permanent_voice');
+      if (saved && ['Puck', 'Kore', 'Aoede', 'Charon'].includes(saved)) return saved as any;
+    } catch {}
+    return 'Charon';
+  });
+  const [permanentCharonLock, setPermanentCharonLock] = useState<boolean>(true);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
 
   // Mobile Tab view (100% Mobile Responsive)
   const [mobileTab, setMobileTab] = useState<'library' | 'studio'>('studio');
 
   // Script and Audio State (Zero hardcoded)
-  const [scriptText, setScriptText] = useState(INITIAL_UGC_TEMPLATES[0].suggestedScript);
-  const [videoPromptText, setVideoPromptText] = useState(INITIAL_UGC_TEMPLATES[0].videoPrompt);
-  const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9'>('9:16');
+  const [scriptText, setScriptText] = useState(DEFAULT_TECH_TEMPLATE.suggestedScript);
+  const [videoPromptText, setVideoPromptText] = useState(DEFAULT_TECH_TEMPLATE.videoPrompt);
+  const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9'>(DEFAULT_TECH_TEMPLATE.aspectRatio);
 
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
   const [isGeneratingAudio, setIsGeneratingAudio] = useState(false);
@@ -271,7 +288,9 @@ export default function UgcVoiceoverSuite({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text: scriptText,
-          voiceName: voiceName
+          voiceName: voiceName,
+          tone: selectedTone,
+          permanentToneLock: voiceName === 'Charon' ? permanentCharonLock : false
         })
       });
 
@@ -472,12 +491,16 @@ export default function UgcVoiceoverSuite({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <select
                   value={selectedTone}
-                  onChange={e => setSelectedTone(e.target.value as any)}
+                  onChange={e => {
+                    const next = e.target.value as any;
+                    setSelectedTone(next);
+                    try { localStorage.setItem('aura_ugc_permanent_tone', next); } catch {}
+                  }}
                   className="bg-[#181820] border border-[#2e2e3a] text-neutral-300 text-[10px] rounded px-2 py-1 outline-none"
                 >
+                  <option value="tech_reviewer">Tech Reviewer Pro (Permanent Default)</option>
                   <option value="energetic_creator">Hyper Energetic (Dhaka Slang)</option>
                   <option value="dhaka_foodie">Puran Dhaka Foodie</option>
-                  <option value="tech_reviewer">Tech Reviewer Pro</option>
                   <option value="lifestyle_grwm">Lifestyle & GRWM</option>
                   <option value="customer_care_support">Customer Support (Helpful)</option>
                   <option value="positive_testimonial">Real Customer Testimonial</option>
@@ -534,23 +557,40 @@ export default function UgcVoiceoverSuite({
                     Voice:
                   </span>
                   {[
+                    { id: 'Charon', name: 'Charon (Tech Pro Permanent)', icon: '🎧' },
                     { id: 'Puck', name: 'Puck (Young Male)', icon: '⚡' },
                     { id: 'Kore', name: 'Kore (Female)', icon: '✨' },
-                    { id: 'Aoede', name: 'Aoede (Host)', icon: '🎙️' },
-                    { id: 'Charon', name: 'Charon (Deep)', icon: '🎧' }
+                    { id: 'Aoede', name: 'Aoede (Host)', icon: '🎙️' }
                   ].map((v: any) => (
                     <button
                       key={v.id}
-                      onClick={() => setVoiceName(v.id)}
+                      onClick={() => {
+                        setVoiceName(v.id);
+                        try { localStorage.setItem('aura_ugc_permanent_voice', v.id); } catch {}
+                      }}
                       className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded text-[9px] sm:text-[10px] font-mono border transition-all ${
                         voiceName === v.id
                           ? 'bg-cyan-950 border-cyan-500 text-cyan-200 font-bold shadow-sm'
                           : 'bg-[#181820] border-[#282832] text-neutral-400 hover:text-white'
                       }`}
                     >
-                      <span>{v.icon} {v.id}</span>
+                      <span>{v.icon} {v.id}{v.id === 'Charon' ? ' · Tech Pro' : ''}</span>
                     </button>
                   ))}
+                  {voiceName === 'Charon' && (
+                    <button
+                      type="button"
+                      onClick={() => setPermanentCharonLock((v) => !v)}
+                      title="Locks Original Charon into your calm, deep Dhaka Tech-Reviewer tone permanently"
+                      className={`px-2 py-0.5 sm:py-1 rounded text-[9px] font-mono border transition-all ${
+                        permanentCharonLock
+                          ? 'bg-emerald-950/80 border-emerald-500/60 text-emerald-300 font-bold'
+                          : 'bg-[#181820] border-[#282832] text-neutral-400'
+                      }`}
+                    >
+                      {permanentCharonLock ? '🔒 Permanent Tech Tone' : '🔓 Unlocked Tone'}
+                    </button>
+                  )}
                 </div>
 
                 <button

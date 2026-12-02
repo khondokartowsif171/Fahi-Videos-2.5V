@@ -50,15 +50,15 @@ export interface VoicePersona {
 export const VOICE_PERSONAS: VoicePersona[] = [
   {
     id: 'Charon',
-    nameBn: 'রাশেদ করিম (Charon · ফ্রি প্রো)',
-    nameEn: 'Rashed Karim (Charon · 100% Free Pro)',
+    nameBn: 'রাশেদ করিম (Charon · Tech Pro Permanent · ফ্রি)',
+    nameEn: 'Rashed Karim (Charon · Tech Review Permanent · Free)',
     gender: 'Male',
-    roleBn: 'প্রিমিয়াম ঢাকা বারিটোন · ভাইরাল রিলস ও এন্টারপ্রাইজ ভয়েস (১০০% ফ্রি)',
-    roleEn: 'Signature Dhaka Baritone · Viral Reels & Enterprise Voice (100% Free)',
+    roleBn: 'অরিজিনাল শ্যারন টেক রিভিউ প্রো · স্থায়ী ঢাকা বারিটোন (১০০% ফ্রি)',
+    roleEn: 'Original Charon Tech Reviewer Pro · Locked Dhaka Baritone (100% Free)',
     stylePrompt:
-      'Deep, authoritative, warm Bangladeshi Bengali narrator suitable for viral Reels, SaaS ads, and enterprise commercials',
+      'Calm, deep, warm, composed Dhaka Bangladeshi male tech reviewer and trusted mentor tone with steady medium pacing, crisp standard Bengali pronunciation, and zero exaggeration',
     basePitchHz: 112,
-    speechRateDefault: 0.98,
+    speechRateDefault: 1.0,
   },
   {
     id: 'Puck',

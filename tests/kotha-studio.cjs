@@ -26,6 +26,9 @@ function loadTsModule(filePath, customMocks = {}) {
     if (id === './kotha-dubbing-logic') {
       return loadTsModule(path.join(__dirname, '../lib/kotha-dubbing-logic.ts'));
     }
+    if (id === './charon-voice-profile') {
+      return loadTsModule(path.join(__dirname, '../lib/charon-voice-profile.ts'));
+    }
     return nativeRequire(id);
   };
   mod._compile(code, mod.filename);
@@ -336,7 +339,25 @@ const { handleKotha } = loadTsModule(path.join(__dirname, '../lib/kotha-server.t
   });
   assert.equal(embeddedTiming.targetDurationMs, 4500);
 
-  console.log('PASS: Kotha Studio dubbing logic, SRT subtitles, WAV synthesis, dynamic video framing, and 100% free server endpoints verified.');
+  // Verify Permanent Original Charon Tech-Review Voice Profile & Multi-Key Pool
+  const charonProfile = loadTsModule(path.join(__dirname, '../lib/charon-voice-profile.ts'));
+  const lockedPrompt = charonProfile.buildGeminiTtsPrompt('আসসালামু আলাইকুম বন্ধুরা!', 'Charon', 'tech_reviewer', true);
+  assert.ok(lockedPrompt.includes('Dhaka Bangladeshi male tech reviewer'));
+  assert.ok(lockedPrompt.endsWith('আসসালামু আলাইকুম বন্ধুরা!'));
+  const prevK1 = process.env.GEMINI_API_KEY;
+  const prevK2 = process.env.GEMINI_API_KEY_2;
+  process.env.GEMINI_API_KEY = 'key_alpha';
+  process.env.GEMINI_API_KEY_2 = 'key_beta';
+  const pool = charonProfile.collectGeminiApiKeyPool(
+    new Request('http://localhost/api/kotha/tts/generate'),
+    true,
+    'key_gamma'
+  );
+  assert.deepEqual(pool, ['key_alpha', 'key_beta', 'key_gamma']);
+  if (prevK1 === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = prevK1;
+  if (prevK2 === undefined) delete process.env.GEMINI_API_KEY_2; else process.env.GEMINI_API_KEY_2 = prevK2;
+
+  console.log('PASS: Kotha Studio dubbing logic, SRT subtitles, WAV synthesis, dynamic video framing, Permanent Charon Tech Profile, and 100% free server endpoints verified.');
 })().catch((err) => {
   console.error(err);
   process.exitCode = 1;

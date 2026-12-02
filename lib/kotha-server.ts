@@ -1,6 +1,7 @@
 import { embedded, studioContext } from './studio-context';
 import { studioProviderRequest, idempotentGeneration } from './studio-server';
 import { readLocalAdminConfig } from './admin-config';
+import { buildGeminiTtsPrompt, collectGeminiApiKeyPool } from './charon-voice-profile';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
   createSynthesizedSpeechWav,
@@ -169,6 +170,8 @@ export async function handleKothaTtsGenerate(
   const {
     text,
     voiceName = 'Charon',
+    tone = 'tech_reviewer',
+    permanentToneLock = true,
     durationSec,
     basePitchHz = 112,
   } = body || {};
@@ -183,12 +186,18 @@ export async function handleKothaTtsGenerate(
   )
     ? voiceName
     : 'Charon';
+  const styledPrompt = buildGeminiTtsPrompt(
+    cleanText,
+    safeVoice,
+    typeof tone === 'string' ? tone : 'tech_reviewer',
+    permanentToneLock !== false
+  );
   const estimatedSec =
     typeof durationSec === 'number' && durationSec > 0
       ? durationSec
       : estimateBanglaSpeechDuration(cleanText, 1.0);
 
-  const cacheKey = `${embedded() ? studioContext(req).tenant : 'standalone'}::${safeVoice}::${cleanText}`;
+  const cacheKey = `${embedded() ? studioContext(req).tenant : 'standalone'}::${safeVoice}::${tone || 'tech_reviewer'}::${cleanText}`;
   const cached = ttsAudioCache.get(cacheKey);
   if (cached) {
     return Response.json({
@@ -197,12 +206,21 @@ export async function handleKothaTtsGenerate(
       durationSec: cached.durationSec,
       engine: cached.engine,
       voiceName: safeVoice,
+      toneProfile: safeVoice === 'Charon' ? 'charon-tech-review-permanent' : 'standard',
       freeBuiltIn: true,
     });
   }
 
-  const ai = getGenAIClient(req);
-  if (ai) {
+  let adminKey = '';
+  if (!embedded()) {
+    try {
+      adminKey = readLocalAdminConfig().geminiApiKey?.trim() || '';
+    } catch {
+      // ignore local config read error
+    }
+  }
+  const keyPool = collectGeminiApiKeyPool(req, !embedded(), adminKey);
+  if (keyPool.length > 0) {
     const configuredTts = process.env.AURA_TTS_MODEL?.trim();
     const ttsModels = Array.from(
       new Set([
@@ -210,55 +228,64 @@ export async function handleKothaTtsGenerate(
         'gemini-2.5-flash-preview-tts',
       ])
     );
-    for (const ttsModel of ttsModels) {
-      if (!canUseModel(ttsModel, 8)) {
-        continue;
-      }
-      try {
-        recordModelAttempt(ttsModel);
-        const response = await ai.models.generateContent({
-          model: ttsModel,
-          contents: cleanText,
-          config: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: {
-                  voiceName: safeVoice,
+    for (let kIdx = 0; kIdx < keyPool.length; kIdx++) {
+      const candidateKey = keyPool[kIdx];
+      const keyAi = new GoogleGenAI({
+        apiKey: candidateKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      });
+      for (const ttsModel of ttsModels) {
+        const slotKey = `${ttsModel}#${kIdx}`;
+        if (!canUseModel(slotKey, 8)) {
+          continue;
+        }
+        try {
+          recordModelAttempt(slotKey);
+          const response = await keyAi.models.generateContent({
+            model: ttsModel,
+            contents: styledPrompt,
+            config: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: {
+                    voiceName: safeVoice,
+                  },
                 },
               },
             },
-          },
-        });
+          });
 
-        const inlinePart = response.candidates?.[0]?.content?.parts?.find(
-          (p) => Boolean(p.inlineData?.data)
-        )?.inlineData;
-        const base64Audio = inlinePart?.data;
-        if (base64Audio) {
-          const wavBase64 = ensureWavHeader(base64Audio, inlinePart?.mimeType);
-          const rawBytes = Buffer.from(wavBase64, 'base64');
-          const exactDurationSec =
-            rawBytes.length > 44
-              ? Number(((rawBytes.length - 44) / 48000).toFixed(2))
-              : estimatedSec;
-          setTtsCache(cacheKey, {
-            audioBase64: wavBase64,
-            mimeType: 'audio/wav',
-            durationSec: exactDurationSec,
-            engine: 'gemini-tts',
-          });
-          return Response.json({
-            audioBase64: wavBase64,
-            mimeType: 'audio/wav',
-            durationSec: exactDurationSec,
-            engine: 'gemini-tts',
-            voiceName: safeVoice,
-            freeBuiltIn: true,
-          });
+          const inlinePart = response.candidates?.[0]?.content?.parts?.find(
+            (p) => Boolean(p.inlineData?.data)
+          )?.inlineData;
+          const base64Audio = inlinePart?.data;
+          if (base64Audio) {
+            const wavBase64 = ensureWavHeader(base64Audio, inlinePart?.mimeType);
+            const rawBytes = Buffer.from(wavBase64, 'base64');
+            const exactDurationSec =
+              rawBytes.length > 44
+                ? Number(((rawBytes.length - 44) / 48000).toFixed(2))
+                : estimatedSec;
+            setTtsCache(cacheKey, {
+              audioBase64: wavBase64,
+              mimeType: 'audio/wav',
+              durationSec: exactDurationSec,
+              engine: 'gemini-tts',
+            });
+            return Response.json({
+              audioBase64: wavBase64,
+              mimeType: 'audio/wav',
+              durationSec: exactDurationSec,
+              engine: 'gemini-tts',
+              voiceName: safeVoice,
+              toneProfile: safeVoice === 'Charon' ? 'charon-tech-review-permanent' : 'standard',
+              freeBuiltIn: true,
+            });
+          }
+        } catch (err: unknown) {
+          recordModelQuotaReached(slotKey, err);
         }
-      } catch (err: unknown) {
-        recordModelQuotaReached(ttsModel, err);
       }
     }
   }
