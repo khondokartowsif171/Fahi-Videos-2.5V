@@ -127,7 +127,8 @@ export default function App() {
     () => scenes[0]?.id || ''
   );
   const [selectedPersonaId, setSelectedPersonaId] =
-    useState<VoicePersonaId>('Kore');
+    useState<VoicePersonaId>('Charon');
+  const [isPreviewingVoice, setIsPreviewingVoice] = useState<boolean>(false);
   const [selectedTone, setSelectedTone] = useState<VoiceTone>('commercial');
   const [speechSpeed, setSpeechSpeed] = useState<number>(1.0);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -325,8 +326,10 @@ export default function App() {
         });
         const audioUrl = URL.createObjectURL(blob);
 
-        const decodedSpeech = isEmbedded ? await spokenWav(audioBytes) : null;
-        if (decodedSpeech) finalDuration=decodedSpeech.duration;
+        const decodedSpeech = (isEmbedded || mimeType !== 'audio/wav')
+          ? await spokenWav(audioBytes).catch(() => null)
+          : null;
+        if (decodedSpeech) finalDuration = decodedSpeech.duration;
         const wavForExport = decodedSpeech ? decodedSpeech.bytes :
           mimeType === 'audio/wav'
             ? audioBytes
@@ -1157,16 +1160,71 @@ export default function App() {
             id="voice-studio"
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 bg-[#0F1623] border border-slate-800 rounded-xl p-4 items-end"
           >
-            {/* 1. Voice Persona Select */}
+            {/* 1. Voice Persona Select + 1-Click Free Voice Preview */}
             <div className="lg:col-span-4 space-y-1.5">
-              <label
-                htmlFor="voice-persona-select"
-                className="block pl-0.5 text-xs font-medium text-slate-300 font-bangla"
-              >
-                {isEn
-                  ? 'Select Voice Artist (Bangladeshi Accent)'
-                  : 'কণ্ঠশিল্পী নির্বাচন করুন (Voice Artist)'}
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="voice-persona-select"
+                  className="block pl-0.5 text-xs font-medium text-slate-300 font-bangla"
+                >
+                  {isEn
+                    ? 'Select Voice Artist (Free Built-In)'
+                    : 'কণ্ঠশিল্পী নির্বাচন করুন (১০০% ফ্রি)'}
+                </label>
+                <button
+                  type="button"
+                  disabled={isPreviewingVoice}
+                  onClick={async () => {
+                    if (isPreviewingVoice) return;
+                    setIsPreviewingVoice(true);
+                    try {
+                      const sampleText =
+                        selectedPersonaId === 'Charon'
+                          ? 'আসসালামু আলাইকুম! আমি চারন, কথা স্টুডিওর ১০০% ফ্রি বাংলাদেশি বাংলা ভয়েস কভার।'
+                          : 'আসসালামু আলাইকুম! কথা স্টুডিওতে আপনাকে স্বাগতম, এটি সম্পূর্ণ ফ্রি বাংলা ভয়েস প্রিভিউ।';
+                      const res = await fetch('/api/tts/generate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          text: sampleText,
+                          voiceName: selectedPersonaId,
+                          basePitchHz: activePersona.basePitchHz,
+                        }),
+                      });
+                      if (res.ok) {
+                        const data = await res.json();
+                        const bytes = base64ToUint8Array(data.audioBase64);
+                        const url = URL.createObjectURL(
+                          new Blob([bytes as unknown as BlobPart], {
+                            type: data.mimeType || 'audio/wav',
+                          })
+                        );
+                        if (audioElementRef.current) {
+                          audioElementRef.current.pause();
+                        }
+                        const player = new Audio(url);
+                        audioElementRef.current = player;
+                        player.onended = () => URL.revokeObjectURL(url);
+                        await player.play();
+                        setBannerMessage(
+                          isEn
+                            ? `Playing Free ${selectedPersonaId} preview (${data.engine || 'gemini-tts'})`
+                            : `ফ্রি ${selectedPersonaId} ভয়েস প্রিভিউ চলছে (${data.engine === 'gemini-tts' ? 'Charon Studio Pro · Free' : data.engine})`
+                        );
+                      }
+                    } catch {
+                      // ignore preview failure
+                    } finally {
+                      setIsPreviewingVoice(false);
+                    }
+                  }}
+                  className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25 font-bangla cursor-pointer disabled:opacity-50"
+                >
+                  {isPreviewingVoice
+                    ? (isEn ? 'Loading…' : 'লোড হচ্ছে…')
+                    : (isEn ? '▶ Test Voice' : '▶ ফ্রি টেস্ট শুনুন')}
+                </button>
+              </div>
               <select
                 id="voice-persona-select"
                 value={selectedPersonaId}

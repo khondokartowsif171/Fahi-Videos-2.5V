@@ -1,5 +1,6 @@
 import { embedded, studioContext } from './studio-context';
 import { studioProviderRequest, idempotentGeneration } from './studio-server';
+import { readLocalAdminConfig } from './admin-config';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
   createSynthesizedSpeechWav,
@@ -36,8 +37,16 @@ function setTtsCache(
 function keyFor(req: Request): string {
   const headerKey = req.headers.get('x-gemini-api-key')?.trim();
   if (headerKey && headerKey !== 'MY_GEMINI_API_KEY') return headerKey;
-  const envKey = embedded() ? '' : process.env.GEMINI_API_KEY?.trim();
-  if (envKey && envKey !== 'MY_GEMINI_API_KEY') return envKey;
+  if (!embedded()) {
+    const envKey = process.env.GEMINI_API_KEY?.trim();
+    if (envKey && envKey !== 'MY_GEMINI_API_KEY') return envKey;
+    try {
+      const adminKey = readLocalAdminConfig().geminiApiKey?.trim();
+      if (adminKey && adminKey !== 'MY_GEMINI_API_KEY') return adminKey;
+    } catch {
+      // ignore local config read error
+    }
+  }
   return '';
 }
 
@@ -159,9 +168,9 @@ export async function handleKothaTtsGenerate(
 ): Promise<Response> {
   const {
     text,
-    voiceName = 'Kore',
+    voiceName = 'Charon',
     durationSec,
-    basePitchHz = 195,
+    basePitchHz = 112,
   } = body || {};
 
   if (!text || typeof text !== 'string' || !text.trim()) {
@@ -169,11 +178,11 @@ export async function handleKothaTtsGenerate(
   }
 
   const cleanText = text.trim();
-  const safeVoice = ['Kore', 'Puck', 'Charon', 'Zephyr', 'Fenrir'].includes(
+  const safeVoice = ['Charon', 'Kore', 'Puck', 'Zephyr', 'Fenrir'].includes(
     voiceName
   )
     ? voiceName
-    : 'Kore';
+    : 'Charon';
   const estimatedSec =
     typeof durationSec === 'number' && durationSec > 0
       ? durationSec
@@ -187,38 +196,29 @@ export async function handleKothaTtsGenerate(
       mimeType: cached.mimeType,
       durationSec: cached.durationSec,
       engine: cached.engine,
+      voiceName: safeVoice,
+      freeBuiltIn: true,
     });
   }
 
   const ai = getGenAIClient(req);
   if (ai) {
-    const ttsModels = [
-      'gemini-3.8-flash-lite-tts',
-      'gemini-3.8-flash-tts',
-      'gemini-2.5-flash-preview-tts',
-    ];
+    const configuredTts = process.env.AURA_TTS_MODEL?.trim();
+    const ttsModels = Array.from(
+      new Set([
+        ...(configuredTts ? [configuredTts] : []),
+        'gemini-2.5-flash-preview-tts',
+      ])
+    );
     for (const ttsModel of ttsModels) {
-      if (!canUseModel(ttsModel, 2)) {
+      if (!canUseModel(ttsModel, 8)) {
         continue;
       }
       try {
         recordModelAttempt(ttsModel);
         const response = await ai.models.generateContent({
           model: ttsModel,
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: cleanText,
-                  speechMetadata: {
-                    style:
-                      'প্রমিত বাংলাদেশি বাংলা উচ্চারণে স্পষ্ট, স্বাভাবিক ও প্রাণবন্ত ভয়েসওভার',
-                  },
-                } as Record<string, unknown>,
-              ],
-            },
-          ],
+          contents: cleanText,
           config: {
             responseModalities: ['AUDIO'],
             speechConfig: {
@@ -231,21 +231,30 @@ export async function handleKothaTtsGenerate(
           },
         });
 
-        const inlinePart = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+        const inlinePart = response.candidates?.[0]?.content?.parts?.find(
+          (p) => Boolean(p.inlineData?.data)
+        )?.inlineData;
         const base64Audio = inlinePart?.data;
         if (base64Audio) {
           const wavBase64 = ensureWavHeader(base64Audio, inlinePart?.mimeType);
+          const rawBytes = Buffer.from(wavBase64, 'base64');
+          const exactDurationSec =
+            rawBytes.length > 44
+              ? Number(((rawBytes.length - 44) / 48000).toFixed(2))
+              : estimatedSec;
           setTtsCache(cacheKey, {
             audioBase64: wavBase64,
             mimeType: 'audio/wav',
-            durationSec: estimatedSec,
+            durationSec: exactDurationSec,
             engine: 'gemini-tts',
           });
           return Response.json({
             audioBase64: wavBase64,
             mimeType: 'audio/wav',
-            durationSec: estimatedSec,
+            durationSec: exactDurationSec,
             engine: 'gemini-tts',
+            voiceName: safeVoice,
+            freeBuiltIn: true,
           });
         }
       } catch (err: unknown) {

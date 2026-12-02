@@ -200,14 +200,16 @@ const { handleKotha } = loadTsModule(path.join(__dirname, '../lib/kotha-server.t
   assert.equal(healthData.status, 'ok');
   assert.equal(healthData.freeEngineReady, true);
 
-  // Test 100% free TTS generation without any API key
+  assert.equal(dubbing.VOICE_PERSONAS[0].id, 'Charon');
+
+  // Test 100% free Charon TTS generation without any API key
   const ttsRes = await handleKotha(
     new Request('http://localhost/api/kotha/tts/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        text: 'আসসালামু আলাইকুম, এটি সম্পূর্ণ ফ্রি বাংলা ভয়েস কভার টেস্ট।',
-        voiceName: 'Kore',
+        text: 'আসসালামু আলাইকুম, এটি সম্পূর্ণ ফ্রি চারন বাংলা ভয়েস কভার টেস্ট।',
+        voiceName: 'Charon',
       }),
     }),
     ['tts', 'generate']
@@ -215,7 +217,7 @@ const { handleKotha } = loadTsModule(path.join(__dirname, '../lib/kotha-server.t
   assert.equal(ttsRes.status, 200);
   const ttsData = await ttsRes.json();
   assert.ok(ttsData.audioBase64 && ttsData.audioBase64.length > 50);
-  assert.ok(['neural-bangla-stream', 'synthesized-wav'].includes(ttsData.engine));
+  assert.ok(['gemini-tts', 'neural-bangla-stream', 'synthesized-wav'].includes(ttsData.engine));
 
   // Test 100% free scene tone adaptation without any API key
   const transRes = await handleKotha(
