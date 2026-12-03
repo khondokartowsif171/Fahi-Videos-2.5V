@@ -163,7 +163,6 @@ export default function UgcVoiceoverSuite({
     } catch {}
     return 'Charon';
   });
-  const [permanentCharonLock, setPermanentCharonLock] = useState<boolean>(true);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
 
   // Mobile Tab view (100% Mobile Responsive)
@@ -289,8 +288,7 @@ export default function UgcVoiceoverSuite({
         body: JSON.stringify({
           text: scriptText,
           voiceName: voiceName,
-          tone: selectedTone,
-          permanentToneLock: voiceName === 'Charon' ? permanentCharonLock : false
+          tone: selectedTone
         })
       });
 
@@ -578,18 +576,12 @@ export default function UgcVoiceoverSuite({
                     </button>
                   ))}
                   {voiceName === 'Charon' && (
-                    <button
-                      type="button"
-                      onClick={() => setPermanentCharonLock((v) => !v)}
-                      title="Locks Original Charon into your calm, deep Dhaka Tech-Reviewer tone permanently"
-                      className={`px-2 py-0.5 sm:py-1 rounded text-[9px] font-mono border transition-all ${
-                        permanentCharonLock
-                          ? 'bg-emerald-950/80 border-emerald-500/60 text-emerald-300 font-bold'
-                          : 'bg-[#181820] border-[#282832] text-neutral-400'
-                      }`}
+                    <span
+                      title="Pure unmodified Original Charon via Free Gemini 3.8-Lite TTS (zero prompt distortion)"
+                      className="px-2 py-0.5 sm:py-1 rounded text-[9px] font-mono border bg-emerald-950/80 border-emerald-500/60 text-emerald-300 font-bold"
                     >
-                      {permanentCharonLock ? '🔒 Permanent Tech Tone' : '🔓 Unlocked Tone'}
-                    </button>
+                      ✓ খাঁটি Free Charon (3.8-Lite)
+                    </span>
                   )}
                 </div>
 

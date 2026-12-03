@@ -42,7 +42,7 @@ function owner(req: Request, key: string) {
 function keyFor(req: Request) { return req.headers.get('x-gemini-api-key') || (embedded() ? '' : process.env.GEMINI_API_KEY) || ''; }
 function aiFor(key: string) {
   if (!key) throw new ApiError(503, 'Add a Gemini API key in Fahi Videos API Settings, or set GEMINI_API_KEY on the server. Video generation requires a billing-enabled key.');
-  return new GoogleGenAI({ apiKey: key, httpOptions: { timeout: 120000 } });
+  return new GoogleGenAI({ apiKey: key, httpOptions: { timeout: 120000, headers: { 'User-Agent': 'aistudio-build' } } });
 }
 async function getJob(id: string, own: string, req: Request) {
   if (embedded()) return getStudioJob(req,id);
@@ -165,7 +165,8 @@ async function handleAuraCore(req: Request, parts: string[]) {
     if (route === 'veo/generate' || route === 'omni') {
       const ratio = body.aspectRatio === '9:16' ? '9:16' : '16:9';
       const config:any = {numberOfVideos:1,resolution:'720p',aspectRatio:ratio};
-      const payload:any = {model:process.env.AURA_VIDEO_MODEL || 'veo-3.1-generate-preview',prompt:body.prompt || 'Natural cinematic movement with consistent subjects and realistic physics.',config};
+      const defaultVideoModel = route === 'veo/generate' ? 'veo-3.1-fast-generate-preview' : 'veo-3.1-generate-preview';
+      const payload:any = {model:process.env.AURA_VIDEO_MODEL || defaultVideoModel,prompt:body.prompt || 'Natural cinematic movement with consistent subjects and realistic physics.',config};
       if (route === 'veo/generate') payload.image = media(body.image,body.mimeType);
       else if (body.mode === 'extend') { payload.video = media(body.video,body.mimeType,'video'); delete config.aspectRatio; }
       else {
@@ -176,15 +177,38 @@ async function handleAuraCore(req: Request, parts: string[]) {
           payload.prompt += '\nStyle guidance: ' + response.text;
         }
       }
-      const op = await ai.models.generateVideos(payload); const jobId = await saveJob(op.name,own,req);
+      let op;
+      try {
+        op = await ai.models.generateVideos(payload);
+      } catch (err: any) {
+        if (route === 'veo/generate' && payload.model === 'veo-3.1-fast-generate-preview' && /404|NOT_FOUND/i.test(String(err?.message || ''))) {
+          op = await ai.models.generateVideos({ ...payload, model: 'veo-3.1-generate-preview' });
+        } else {
+          throw err;
+        }
+      }
+      const jobId = await saveJob(op.name,own,req);
       return Response.json(route === 'veo/generate' ? {operationName:jobId} : {jobId});
     }
     if (['image/generate','generate-image','image/edit'].includes(route)) {
       const prompt = required(body.prompt,'Prompt');
       const input:any[] = [{text:prompt}];
       if (route === 'image/edit') { const image:any = media(body.image,body.mimeType); input.unshift({inlineData:{data:image.imageBytes,mimeType:image.mimeType}}); }
-      const result = await ai.models.generateContent({model:await creativeModel(key,'image',process.env.AURA_IMAGE_MODEL,'gemini-3.1-flash-image-preview'),contents:{parts:input},config:{responseModalities:['TEXT','IMAGE'],imageConfig:{aspectRatio:['16:9','9:16','1:1','4:3','3:4'].includes(body.aspectRatio) ? body.aspectRatio : '16:9'}}});
-      const image = result.candidates?.[0]?.content?.parts?.find(p=>p.inlineData?.mimeType?.startsWith('image/'))?.inlineData;
+      const primaryImgModel = await creativeModel(key,'image',process.env.AURA_IMAGE_MODEL,'gemini-3.1-flash-image-preview');
+      const imgModels = Array.from(new Set([primaryImgModel, 'gemini-3.1-flash-image', 'gemini-2.5-flash-image']));
+      let result: any = null;
+      let imgErr: unknown = null;
+      for (const imgModel of imgModels) {
+        try {
+          result = await ai.models.generateContent({model:imgModel,contents:{parts:input},config:{responseModalities:['TEXT','IMAGE'],imageConfig:{aspectRatio:['16:9','9:16','1:1','4:3','3:4'].includes(body.aspectRatio) ? body.aspectRatio : '16:9'}}});
+          break;
+        } catch (err: any) {
+          imgErr = err;
+          if (!/404|NOT_FOUND|429|quota|RESOURCE_EXHAUSTED|503|UNAVAILABLE/i.test(String(err?.message || ''))) throw err;
+        }
+      }
+      if (!result) throw imgErr || new ApiError(502, 'Image generation failed.');
+      const image = result.candidates?.[0]?.content?.parts?.find((p:any)=>p.inlineData?.mimeType?.startsWith('image/'))?.inlineData;
       if (!image?.data) throw new ApiError(502,result.text || 'No image was returned.');
       const url = `data:${image.mimeType};base64,${image.data}`; return Response.json({url,imageUrl:url,data:image.data,mimeType:image.mimeType});
     }
@@ -192,8 +216,7 @@ async function handleAuraCore(req: Request, parts: string[]) {
       const text = required(body.text,'Voiceover script',5000);
       const voiceName = typeof body.voiceName === 'string' && body.voiceName.trim() ? body.voiceName.trim() : 'Charon';
       const tone = typeof body.tone === 'string' && body.tone.trim() ? body.tone.trim() : 'tech_reviewer';
-      const permanentToneLock = body.permanentToneLock !== false;
-      const styledPrompt = buildGeminiTtsPrompt(text, voiceName, tone, permanentToneLock);
+      const pureScript = buildGeminiTtsPrompt(text, voiceName, tone, true);
       let adminKey = '';
       if (!embedded()) {
         try { adminKey = readLocalAdminConfig().geminiApiKey?.trim() || ''; } catch {}
@@ -210,7 +233,7 @@ async function handleAuraCore(req: Request, parts: string[]) {
           try {
             const response = await ttsAi.models.generateContent({
               model: ttsModel,
-              contents: styledPrompt,
+              contents: pureScript,
               config: {
                 responseModalities: ['AUDIO'],
                 speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
@@ -219,7 +242,8 @@ async function handleAuraCore(req: Request, parts: string[]) {
             const audio = response.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data)?.inlineData;
             if (!audio?.data) throw new ApiError(502, 'No voiceover audio returned.');
             const bytes = Buffer.from(audio.data, 'base64');
-            const out = audio.mimeType?.includes('wav') ? bytes : wav(bytes);
+            const isAlreadyWav = bytes.length >= 4 && bytes.subarray(0, 4).toString('ascii') === 'RIFF';
+            const out = isAlreadyWav ? bytes : wav(bytes);
             return Response.json({
               audioBase64: out.toString('base64'),
               mimeType: 'audio/wav',
@@ -227,13 +251,13 @@ async function handleAuraCore(req: Request, parts: string[]) {
               tone,
               model: ttsModel,
               engine: 'gemini-tts',
-              toneProfile: voiceName === 'Charon' && permanentToneLock ? 'charon-tech-review-permanent' : 'standard',
+              toneProfile: voiceName === 'Charon' ? 'charon-original-pure' : 'standard',
               freeBuiltIn: !req.headers.get('x-gemini-api-key')?.trim(),
             });
           } catch (err: any) {
             lastErr = err;
             const msg = String(err?.message || '');
-            if (!/429|quota|RESOURCE_EXHAUSTED|403|PERMISSION_DENIED|404|NOT_FOUND/i.test(msg)) throw err;
+            if (!/429|quota|RESOURCE_EXHAUSTED|403|PERMISSION_DENIED|404|NOT_FOUND|503|UNAVAILABLE/i.test(msg)) throw err;
           }
         }
       }
@@ -251,7 +275,20 @@ async function handleAuraCore(req: Request, parts: string[]) {
         instruction = 'Write authentic Bangladeshi UGC for the requested topic and tone. Return JSON with videoPrompt (English cinematic video direction), voiceoverScript (30-45 words of conversational Bengali), englishTranslation.';
         contents = JSON.stringify({topic:required(body.topic,'Topic'),tone:body.tone,dialect:body.dialect});
       }
-      const result = await ai.models.generateContent({model:await creativeModel(key,'text',process.env.AURA_TEXT_MODEL,'gemini-2.5-flash'),contents,config:{systemInstruction:instruction,...(route==='ugc/generate-script'?{responseMimeType:'application/json'}:{})}});
+      const primaryTextModel = await creativeModel(key,'text',process.env.AURA_TEXT_MODEL,'gemini-2.5-flash');
+      const textModels = Array.from(new Set([primaryTextModel, 'gemini-3.8-flash', 'gemini-2.5-flash']));
+      let result: any = null;
+      let txtErr: unknown = null;
+      for (const textModel of textModels) {
+        try {
+          result = await ai.models.generateContent({model:textModel,contents,config:{systemInstruction:instruction,...(route==='ugc/generate-script'?{responseMimeType:'application/json'}:{})}});
+          break;
+        } catch (err: any) {
+          txtErr = err;
+          if (!/404|NOT_FOUND|429|quota|RESOURCE_EXHAUSTED|503|UNAVAILABLE/i.test(String(err?.message || ''))) throw err;
+        }
+      }
+      if (!result) throw txtErr || new ApiError(502, 'AI Studio text generation failed.');
       return Response.json(route === 'ugc/generate-script' ? JSON.parse(result.text || '{}') : route === 'director/chat' ? {reply:result.text} : {enhancedPrompt:result.text});
     }
     throw new ApiError(404,'Unknown studio endpoint.');

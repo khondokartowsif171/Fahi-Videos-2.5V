@@ -1,52 +1,34 @@
 /**
- * Permanent Original Charon Tech-Reviewer Voice Profile & Multi-Key Free Pool.
+ * Pure Original "খাঁটি Charon" Free Voice Profile & Multi-Key Pool.
  *
- * Calibrated directly against Ustad Redwan's reference Original Charon Bengali clip
- * so `gemini-2.5-flash-preview-tts` locks onto the exact calm, deep, warm Dhaka
- * Bangladeshi baritone tone on every Tech Review & Kotha Studio synthesis,
- * never drifting into sing-song delivery or triggering HTTP 400 text-reply errors.
+ * Mirrors the exact native Gemini TTS pipeline from `aura-studio-image-to-video`:
+ *  1. Sends RAW, unmodified Bengali text (`contents: text.trim()`) — NEVER prepends
+ *     English director prompts that distort Charon's natural Dhaka male baritone.
+ *  2. Prioritizes the authentic, free, native-WAV `gemini-3.8-flash-lite-tts` and
+ *     `gemini-3.8-flash-tts` engines first, falling back to `gemini-2.5-flash-preview-tts`.
+ *     (`gemini-3.1-flash-tts-preview` is intentionally excluded due to choppy/theatrical drift.)
  */
-
-export const CHARON_TECH_REVIEW_STYLE_PROMPT =
-  'Speak the following Bengali text aloud in a calm, deep, warm, composed Dhaka Bangladeshi male tech reviewer and trusted mentor tone. Steady natural medium pace, crisp standard Bengali pronunciation, resonant baritone warmth, zero theatrical exaggeration, zero sing-song, read only the Bengali text verbatim:\n\n';
-
-const GENERIC_BANGLA_READ_PREFIX =
-  'Read the following Bengali text aloud naturally in clear, fluent Bangladeshi Dhaka Bengali verbatim without adding extra words:\n\n';
 
 export function buildGeminiTtsPrompt(
   text: string,
-  voiceName: string = 'Charon',
-  tone?: string,
-  permanentToneLock: boolean = true
+  _voiceName: string = 'Charon',
+  _tone?: string,
+  _permanentToneLock: boolean = true
 ): string {
-  const cleanText = String(text || '').trim();
-  if (!cleanText) return '';
-
-  const isCharon = voiceName === 'Charon';
-  const isTechReviewTone =
-    tone === 'tech_reviewer' ||
-    tone === 'explainer' ||
-    tone === 'documentary';
-
-  if (isCharon && (permanentToneLock || isTechReviewTone || !tone)) {
-    return `${CHARON_TECH_REVIEW_STYLE_PROMPT}${cleanText}`;
-  }
-
-  return `${GENERIC_BANGLA_READ_PREFIX}${cleanText}`;
+  return String(text || '').trim();
 }
 
 export const GEMINI_CHARON_TTS_MODELS = [
-  'gemini-2.5-flash-preview-tts',
-  'gemini-3.1-flash-tts-preview',
-  'gemini-3.8-flash-tts',
   'gemini-3.8-flash-lite-tts',
+  'gemini-3.8-flash-tts',
+  'gemini-2.5-flash-preview-tts',
 ] as const;
 
 export function getGeminiTtsModelChain(configuredModel?: string): string[] {
   const clean = (configuredModel || '').trim();
   return Array.from(
     new Set([
-      ...(clean ? [clean] : []),
+      ...(clean && clean !== 'gemini-3.1-flash-tts-preview' ? [clean] : []),
       ...GEMINI_CHARON_TTS_MODELS,
     ])
   );

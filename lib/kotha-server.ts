@@ -272,8 +272,9 @@ export async function handleKothaTtsGenerate(
               mimeType: 'audio/wav',
               durationSec: exactDurationSec,
               engine: 'gemini-tts',
+              model: ttsModel,
               voiceName: safeVoice,
-              toneProfile: safeVoice === 'Charon' ? 'charon-tech-review-permanent' : 'standard',
+              toneProfile: safeVoice === 'Charon' ? 'charon-original-pure' : 'standard',
               freeBuiltIn: true,
             });
           }
