@@ -1,0 +1,18 @@
+# Fahi-Videos AI Studio & MCP Server
+
+> 100% Free AI Video Ad Studio, Bangladeshi Bengali TTS (Original Charon Voiceover), Multi-Platform Reel Extractor, CapCut/Fahi-Cut Timeline Builder, HD Thumbnails, Studio SFX, and Owner-Verified Model Context Protocol (MCP) Server by Aura Ajentic Technologies Ltd.
+
+- Web Studio: https://fahi-videos.auraajenticai.cloud/
+- Fahi-Cut Timeline Editor: https://fahi-videos.auraajenticai.cloud/cut
+- MCP Connector Hub: https://fahi-videos.auraajenticai.cloud/mcp-config
+- MCP Streamable-HTTP Endpoint: https://fahi-videos.auraajenticai.cloud/mcp
+- MCP Server Card (SEP-1649): https://fahi-videos.auraajenticai.cloud/.well-known/mcp/server-card.json
+- Stork.AI MCP Directory Listing: https://www.stork.ai/mcp/io-github-khondokartowsif171-fahi-videos-mcp
+- GitHub Repository: https://github.com/khondokartowsif171/Fahi-Videos-2.5V
+- Parent Platform: https://auraajenticai.cloud/
+
+## Core Capabilities (10 MCP Tools + Browser Studio)
+1. **Free Bangladeshi Bengali TTS (`Charon` Tech-Review Baritone):** Natural Dhaka Bengali voiceovers with zero user API key required.
+2. **Viral UGC Video Ad Storyboards & Script Adaptation:** High-converting hooks, Bengali script rewrites, and pacing blueprints.
+3. **Multi-Platform Social Reel Extractor:** Download & inspect YouTube, Facebook, Instagram, and TikTok reels cleanly.
+4. **Fahi-Cut / CapCut Timeline Blueprints & `.SRT` Subtitles:** Production timelines, frame-accurate captions, studio WAV SFX, and HD thumbnail prompts.
