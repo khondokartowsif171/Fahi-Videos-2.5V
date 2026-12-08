@@ -788,11 +788,57 @@ function mcpErrorResult(errorPayload: string | Record<string, any>): McpToolResu
   };
 }
 
+// Free tier stays keyless, but heavy tools get a per-IP fair-use window so one
+// anonymous caller cannot burn the shared TTS / image / media-extract quota.
+const HEAVY_TOOLS = new Set([
+  'fahi_generate_bangla_tts',
+  'fahi_generate_image',
+  'fahi_extract_media_info',
+  'fahi_synthesize_studio_sfx',
+]);
+const HEAVY_LIMIT = Number(process.env.FAHI_MCP_HEAVY_LIMIT || 30);
+const HEAVY_WINDOW_MS = 10 * 60 * 1000;
+const heavyHits = new Map<string, number[]>();
+
+function callerIp(req: Request): string {
+  return (
+    req.headers.get('cf-connecting-ip') ||
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    req.headers.get('x-real-ip') ||
+    'unknown'
+  );
+}
+
+/** Returns seconds to wait, or 0 when the call is allowed. */
+function heavyRetryAfter(req: Request): number {
+  const now = Date.now();
+  const ip = callerIp(req);
+  const hits = (heavyHits.get(ip) || []).filter((t) => now - t < HEAVY_WINDOW_MS);
+  if (hits.length >= HEAVY_LIMIT) {
+    heavyHits.set(ip, hits);
+    return Math.ceil((HEAVY_WINDOW_MS - (now - hits[0])) / 1000);
+  }
+  hits.push(now);
+  heavyHits.set(ip, hits);
+  if (heavyHits.size > 5000) {
+    for (const [k, v] of heavyHits) if (!v.some((t) => now - t < HEAVY_WINDOW_MS)) heavyHits.delete(k);
+  }
+  return 0;
+}
+
 async function executeMcpTool(
   req: Request,
   toolName: string,
   args: Record<string, any> = {}
 ): Promise<McpToolResult> {
+  if (HEAVY_TOOLS.has(toolName)) {
+    const wait = heavyRetryAfter(req);
+    if (wait > 0) {
+      return mcpErrorResult(
+        `Free-tier fair-use limit reached (${HEAVY_LIMIT} heavy calls per 10 minutes). Try again in ${wait}s.`
+      );
+    }
+  }
   try {
     switch (toolName) {
       case 'fahi_generate_bangla_tts': {
@@ -881,15 +927,34 @@ async function executeMcpTool(
         if (rawScenes.length === 0) {
           return mcpErrorResult('At least one scene item is required.');
         }
-        const normalized = rawScenes.map((s: any, idx: number) => ({
-          sceneNumber: Number(s.sceneNumber) || idx + 1,
-          startTimeSec: Number(s.startTimeSec) || idx * 4,
-          endTimeSec: Number(s.endTimeSec) || (idx + 1) * 4,
-          banglaScript: String(s.banglaScript || ''),
-          titleEn: String(s.titleEn || `Scene ${idx + 1}`),
-          capcutStartTimecode: formatCapCutTimecode(Number(s.startTimeSec) || 0),
-          capcutEndTimecode: formatCapCutTimecode(Number(s.endTimeSec) || 0),
-        }));
+        // Validate required fields instead of silently emitting 00:00 timecodes.
+        const badIdx = rawScenes.findIndex(
+          (s: any) =>
+            !s ||
+            !Number.isFinite(Number(s.startTimeSec)) ||
+            !Number.isFinite(Number(s.endTimeSec)) ||
+            Number(s.endTimeSec) <= Number(s.startTimeSec) ||
+            typeof s.banglaScript !== 'string' ||
+            !s.banglaScript.trim()
+        );
+        if (badIdx !== -1) {
+          return mcpErrorResult(
+            `Scene ${badIdx + 1} is invalid: each scene needs numeric startTimeSec < endTimeSec and a non-empty banglaScript.`
+          );
+        }
+        const normalized = rawScenes.map((s: any, idx: number) => {
+          const startTimeSec = Number(s.startTimeSec);
+          const endTimeSec = Number(s.endTimeSec);
+          return {
+            sceneNumber: Number(s.sceneNumber) || idx + 1,
+            startTimeSec,
+            endTimeSec,
+            banglaScript: String(s.banglaScript),
+            titleEn: String(s.titleEn || `Scene ${idx + 1}`),
+            capcutStartTimecode: formatCapCutTimecode(startTimeSec),
+            capcutEndTimecode: formatCapCutTimecode(endTimeSec),
+          };
+        });
         const srtContent = generateSrtSubtitles(
           normalized,
           Boolean(args.bilingual)
@@ -1064,6 +1129,14 @@ async function executeMcpTool(
       }
 
       case 'fahi_crm_leads': {
+        // Leads are personal data: never fall back to the shared default bucket
+        // ('mcp-connector-session-0001'), which every anonymous caller would share.
+        const callerId = req.headers.get('x-aura-client-id') || '';
+        if (!/^[a-zA-Z0-9-]{16,64}$/.test(callerId) || callerId === 'mcp-connector-session-0001') {
+          return mcpErrorResult(
+            'fahi_crm_leads needs your own private X-Aura-Client-Id header (16-64 letters, digits or hyphens). Leads are stored per client id.'
+          );
+        }
         if (args.action === 'add') {
           const subReq = buildAuraSubRequest(req, 'leads/sync', 'POST', {
             customerName: args.customerName,
