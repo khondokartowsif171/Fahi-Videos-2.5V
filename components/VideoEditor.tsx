@@ -10,6 +10,7 @@ import AudioTools from "./AudioTools";
 import AudioPreview from "./AudioPreview";
 import { AudioLayer, audioLength, decodeAudio } from "@/lib/editor-audio";
 import ChromaPreview from "./ChromaPreview";
+import GestureTransformLayer, { GestureTransform, GesturePhase } from "./editor/GestureTransformLayer";
 import { TransformFrame, SpeedPoint, transformAt, speedAt, fadeAt, keyedFrame } from "@/lib/editor-motion";
 import { recordTimeline } from "@/lib/timeline-export";
 import { useHistory } from "@/hooks/useHistory";
@@ -300,6 +301,11 @@ export default function VideoEditor() {
   const [lastSavedTime, setLastSavedTime] = useState("01:02:01");
   const [showSafeGrid, setShowSafeGrid] = useState(false);
   const [showTransformBox, setShowTransformBox] = useState(false);
+  // Direct-manipulation gestures: preview-only live value while a finger/mouse is down (committed once on release
+  // = one undo step), and Motion Record (gestures during playback become a hand-performed keyframe camera move).
+  const [liveTransform, setLiveTransform] = useState<GestureTransform | null>(null);
+  const [motionRecord, setMotionRecord] = useState(false);
+  const recordSamplesRef = useRef<TransformFrame[]>([]);
   const [playerZoomMode, setPlayerZoomMode] = useState<"fit" | "75" | "100" | "125">("fit");
 
   // Live Browser Media Recording State (Voiceover / Webcam / Screen)
@@ -1977,7 +1983,107 @@ export default function VideoEditor() {
       rotation: rotate,
       opacity,
     });
-  const previewMotion = motionAt(currentTime);
+  const basePreviewMotion = motionAt(currentTime);
+  const previewMotion = liveTransform
+    ? {
+        ...basePreviewMotion,
+        x: liveTransform.x,
+        y: liveTransform.y,
+        zoom: liveTransform.zoom,
+        rotation: liveTransform.rotation,
+      }
+    : basePreviewMotion;
+
+  const gestureValue: GestureTransform = {
+    x: previewMotion.x,
+    y: previewMotion.y,
+    zoom: previewMotion.zoom,
+    rotation: previewMotion.rotation,
+  };
+  const currentTimeRef = useRef(currentTime);
+  currentTimeRef.current = currentTime;
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
+  const motionRecordRef = useRef(motionRecord);
+  motionRecordRef.current = motionRecord;
+  // latched at finger-down so a take survives playback ending before the finger lifts
+  const recordingGestureRef = useRef(false);
+  const gestureStartRef = useRef<GestureTransform | null>(null);
+
+  const handleGesture = useCallback(
+    (next: GestureTransform, phase: GesturePhase) => {
+      const t = parseFloat(currentTimeRef.current.toFixed(2));
+      if (phase === "start") {
+        recordSamplesRef.current = [];
+        gestureStartRef.current = next;
+        recordingGestureRef.current = motionRecordRef.current && isPlayingRef.current;
+      }
+      const recordingLive = recordingGestureRef.current && isPlayingRef.current;
+
+      if (phase !== "end") {
+        setLiveTransform(next);
+        if (recordingLive) {
+          const samples = recordSamplesRef.current;
+          const sample: TransformFrame = { time: t, x: next.x, y: next.y, zoom: next.zoom, rotation: next.rotation, opacity };
+          const last = samples[samples.length - 1];
+          if (!last || t - last.time >= 0.1) samples.push(sample);
+          else samples[samples.length - 1] = { ...sample, time: last.time };
+        }
+        return;
+      }
+
+      // Release: commit exactly once (one undo step)
+      setLiveTransform(null);
+      const samples = recordSamplesRef.current;
+      recordSamplesRef.current = [];
+      const byTime = (a: TransformFrame, b: TransformFrame) => a.time - b.time;
+
+      // keep the take even if playback ended or was paused before the finger lifted
+      const startVal = gestureStartRef.current;
+      gestureStartRef.current = null;
+      const unchanged =
+        !!startVal && startVal.x === next.x && startVal.y === next.y && startVal.zoom === next.zoom && startVal.rotation === next.rotation;
+      const wasRecording = recordingGestureRef.current;
+      recordingGestureRef.current = false;
+      if (wasRecording && samples.length > 0) {
+        const lastSample = samples[samples.length - 1];
+        if (recordingLive && t - lastSample.time >= 0.05) {
+          samples.push({ time: t, x: next.x, y: next.y, zoom: next.zoom, rotation: next.rotation, opacity });
+        }
+        const t0 = samples[0].time;
+        const t1 = samples[samples.length - 1].time;
+        // the take replaces whatever was keyed inside its own time span
+        updateState("keyframes", (frames: TransformFrame[]) =>
+          [...frames.filter(f => f.time < t0 - 0.001 || f.time > t1 + 0.001), ...samples].sort(byTime)
+        );
+        return;
+      }
+
+      // a plain tap (nothing moved) must not add a keyframe / undo step
+      if (unchanged) return;
+
+      if (editorState.keyframes.length > 0 || motionRecord) {
+        // keyframed clip: editing the frame updates (or creates) the keyframe at the playhead, like CapCut
+        updateState("keyframes", (frames: TransformFrame[]) =>
+          [
+            ...frames.filter(f => Math.abs(f.time - t) > 0.05),
+            { time: t, x: next.x, y: next.y, zoom: next.zoom, rotation: next.rotation, opacity },
+          ].sort(byTime)
+        );
+        return;
+      }
+
+      setEditorState(prev => {
+        const targetClipId = selectedClipId || (activeClipInfo ? activeClipInfo.clip.id : null);
+        const nextClips =
+          targetClipId && prev.videoClips.length > 0
+            ? prev.videoClips.map(clip => (clip.id === targetClipId ? { ...clip, rotate: next.rotation } : clip))
+            : prev.videoClips;
+        return { ...prev, panX: next.x, panY: next.y, zoom: next.zoom, rotate: next.rotation, videoClips: nextClips };
+      });
+    },
+    [motionRecord, isPlaying, opacity, editorState.keyframes.length, updateState, setEditorState, selectedClipId, activeClipInfo]
+  );
 
   // Active clip local time & CapCut In/Out/Combo animation offset
   const activeLocalTime = activeClipInfo ? Math.max(0, currentTime - activeClipInfo.start) : 0;
@@ -3510,6 +3616,22 @@ export default function VideoEditor() {
               </button>
               <button
                 type="button"
+                onClick={() => {
+                  setMotionRecord(r => !r);
+                  setShowTransformBox(true);
+                }}
+                className={`px-1.5 py-0.5 rounded text-[10px] border flex items-center gap-1 ${
+                  motionRecord
+                    ? "border-red-500/60 text-red-300 bg-red-500/15"
+                    : "border-white/10 text-slate-400"
+                }`}
+                title="Motion Record: press play, then drag / pinch / rotate the video - your hand movement is recorded as smooth keyframes (a live camera move)."
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${motionRecord ? "bg-red-500 animate-pulse" : "bg-slate-500"}`} />
+                মোশন রেকর্ড
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowSafeGrid(!showSafeGrid)}
                 className={`p-1 rounded ${showSafeGrid ? "text-cyan-400 bg-white/10" : "text-slate-400 hover:text-white"}`}
                 title="Toggle Safe Area Grid"
@@ -3671,34 +3793,16 @@ export default function VideoEditor() {
                   </div>
                 )}
 
-                {/* CapCut White Selection Bounding Box + 4 Corner Resize Handles (Matches Screenshot 1:1) */}
-                {showTransformBox && !isPlaying && activeTool !== "crop" && (
-                  <div
-                    onMouseDown={e => handleTransformBoxStart("move", e)}
-                    onTouchStart={e => handleTransformBoxStart("move", e)}
-                    className="absolute inset-2 border border-white/85 pointer-events-auto cursor-move z-10"
-                  >
-                    <div
-                      onMouseDown={e => handleTransformBoxStart("resize", e)}
-                      onTouchStart={e => handleTransformBoxStart("resize", e)}
-                      className="absolute -top-1.5 -left-1.5 w-3 h-3 rounded-full bg-white border border-black cursor-nwse-resize shadow"
-                    />
-                    <div
-                      onMouseDown={e => handleTransformBoxStart("resize", e)}
-                      onTouchStart={e => handleTransformBoxStart("resize", e)}
-                      className="absolute -top-1.5 -right-1.5 w-3 h-3 rounded-full bg-white border border-black cursor-nesw-resize shadow"
-                    />
-                    <div
-                      onMouseDown={e => handleTransformBoxStart("resize", e)}
-                      onTouchStart={e => handleTransformBoxStart("resize", e)}
-                      className="absolute -bottom-1.5 -left-1.5 w-3 h-3 rounded-full bg-white border border-black cursor-nesw-resize shadow"
-                    />
-                    <div
-                      onMouseDown={e => handleTransformBoxStart("resize", e)}
-                      onTouchStart={e => handleTransformBoxStart("resize", e)}
-                      className="absolute -bottom-1.5 -right-1.5 w-3 h-3 rounded-full bg-white border border-black cursor-nwse-resize shadow"
-                    />
-                  </div>
+                {/* Direct manipulation (CapCut-style + extras): drag, 2-finger pinch/rotate, corner scale,
+                    wheel zoom, double-tap reset, snapping. During playback only when Motion Record is on. */}
+                {activeTool !== "crop" && (!isPlaying || motionRecord) && (
+                  <GestureTransformLayer
+                    value={gestureValue}
+                    onChange={handleGesture}
+                    selected={showTransformBox}
+                    onSelect={() => setShowTransformBox(true)}
+                    recording={motionRecord && isPlaying}
+                  />
                 )}
 
                 {overlayMedia && (
