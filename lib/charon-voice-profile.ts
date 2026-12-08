@@ -18,10 +18,13 @@ export function buildGeminiTtsPrompt(
   return String(text || '').trim();
 }
 
+// OWNER LOCK (2026-12-08): the owner's reference Charon voice ("charon voice cover 2", 2026-12-02)
+// was made with gemini-2.5-flash-preview-tts + raw Bengali text. That model is the permanent first
+// choice; the 3.8 models are quota fallbacks only (they sound faster/flatter than the reference).
 export const GEMINI_CHARON_TTS_MODELS = [
-  'gemini-3.8-flash-lite-tts',
-  'gemini-3.8-flash-tts',
   'gemini-2.5-flash-preview-tts',
+  'gemini-3.8-flash-tts',
+  'gemini-3.8-flash-lite-tts',
 ] as const;
 
 export function getGeminiTtsModelChain(configuredModel?: string): string[] {
