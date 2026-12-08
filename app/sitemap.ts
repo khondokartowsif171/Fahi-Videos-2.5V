@@ -16,6 +16,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     },
     {
+      url: "https://fahi-videos.auraajenticai.cloud/motion",
+      lastModified,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    {
       url: "https://fahi-videos.auraajenticai.cloud/mcp-config",
       lastModified,
       changeFrequency: "weekly",

@@ -35,11 +35,19 @@ import {
   type CapCutMaskShape,
   type CapCutAnimationId,
 } from './capcut-studio-tools';
+import { deflateRawSync } from 'node:zlib';
+import {
+  MOTION_EXAMPLE,
+  MOTION_TEMPLATES,
+  MOTION_THEMES,
+  normalizeMotionSpec,
+  motionToBase64Url,
+} from './fahi-motion/spec';
 
 export const MCP_SERVER_INFO = {
   name: 'fahi-videos-mcp-connector',
   title: 'Fahi-Videos MCP Connector',
-  version: '2.6.0',
+  version: '2.7.0',
   protocolVersion: '2024-11-05',
   supportedProtocolVersions: ['2025-06-18', '2025-03-26', '2024-11-05'],
   vendor: 'Aura Agentic AI Cloud (fahi-videos.auraajenticai.cloud)',
@@ -652,6 +660,46 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: 'fahi_motion_templates',
+    title: 'Fahi Motion: list motion templates',
+    description:
+      '[100% FREE — no key] Call this FIRST to make a motion-graphics video. Returns the small template catalog (hook, stat, bullets, chat, compare, steps, product, cta), themes and one example spec. Then write a short JSON spec and call fahi_motion_create. Costs very few tokens: you write JSON, not video code; the video renders in the user\'s own browser.',
+    annotations: {
+      title: 'Fahi Motion: list motion templates',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: { type: 'object', additionalProperties: false, properties: {} },
+  },
+  {
+    name: 'fahi_motion_create',
+    title: 'Fahi Motion: create a motion video',
+    description:
+      '[100% FREE — no key] Turn a Fahi Motion JSON spec into a ready-to-play motion video link. The link opens Fahi Motion Studio, which previews and exports MP4/WebM in the user\'s browser (no server render, no upload). Returns validation warnings so you can fix the spec. Bangla and English text both supported.',
+    annotations: {
+      title: 'Fahi Motion: create a motion video',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        spec: {
+          type: 'object',
+          description:
+            'Fahi Motion spec: {version:1, title, format:"9:16"|"16:9"|"1:1", theme:"aura"|"neon"|"emerald"|"sunrise"|"clean" or {accent,...}, brand:{name,handle}, scenes:[{template, duration?, props}]}. See fahi_motion_templates for each template\'s props.',
+          additionalProperties: true,
+        },
+      },
+      required: ['spec'],
+    },
+  },
 ];
 
 export const MCP_RESOURCES = [
@@ -1000,6 +1048,38 @@ async function executeMcpTool(
           apiEndpoint: `/api/video/info?url=${encodeURIComponent(mediaUrl)}`,
           streamCount: streams.length,
           streams,
+        });
+      }
+
+      case 'fahi_motion_templates': {
+        return mcpJsonResult({
+          freeTier: true,
+          howTo:
+            'Write a spec using these templates (start with hook, end with cta, 3-7 scenes, short lines). Then call fahi_motion_create with {spec}. Give the returned studioUrl to the user: it plays and exports the video in their browser.',
+          formats: ['9:16', '16:9', '1:1'],
+          themes: Object.keys(MOTION_THEMES),
+          templates: MOTION_TEMPLATES,
+          example: MOTION_EXAMPLE,
+        });
+      }
+
+      case 'fahi_motion_create': {
+        const { spec, warnings, errors } = normalizeMotionSpec(args.spec);
+        if (errors.length) {
+          return mcpErrorResult({ errors, warnings, hint: 'Call fahi_motion_templates for the template list and an example.' });
+        }
+        const token = 'z.' + motionToBase64Url(new Uint8Array(deflateRawSync(Buffer.from(JSON.stringify(args.spec), 'utf8'))));
+        const studioUrl = `https://fahi-videos.auraajenticai.cloud/motion#s=${token}`;
+        return mcpJsonResult({
+          success: true,
+          freeTier: true,
+          studioUrl,
+          title: spec.title,
+          format: spec.format,
+          totalSeconds: spec.totalDuration,
+          scenes: spec.scenes.map((s, i) => ({ n: i + 1, template: s.template, start: s.start, duration: s.duration })),
+          warnings,
+          note: 'Open studioUrl: preview plays instantly; "Export" records MP4/WebM in the browser (real-time, no upload).',
         });
       }
 
