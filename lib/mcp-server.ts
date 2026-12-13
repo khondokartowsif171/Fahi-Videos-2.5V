@@ -673,6 +673,15 @@ export const MCP_TOOLS = [
       openWorldHint: false,
     },
     inputSchema: { type: 'object', additionalProperties: false, properties: {} },
+    outputSchema: {
+      type: 'object',
+      additionalProperties: true,
+      properties: {
+        templates: { type: 'array', description: 'Available motion scene template definitions.', items: { type: 'object' } },
+        themes: { type: 'array', description: 'Built-in color theme presets.', items: { type: 'object' } },
+        example: { type: 'object', description: 'Minimal valid Fahi Motion spec example.' },
+      },
+    },
   },
   {
     name: 'fahi_motion_create',
@@ -698,6 +707,17 @@ export const MCP_TOOLS = [
         },
       },
       required: ['spec'],
+    },
+    outputSchema: {
+      type: 'object',
+      additionalProperties: true,
+      properties: {
+        ok: { type: 'boolean', description: 'Whether the motion spec validated cleanly.' },
+        studioUrl: { type: 'string', description: 'Direct Fahi Motion Studio player/export URL.' },
+        warnings: { type: 'array', description: 'Non-fatal spec lint warnings.', items: { type: 'string' } },
+        sceneCount: { type: 'number', description: 'Total scenes in the compiled spec.' },
+        durationSec: { type: 'number', description: 'Total video duration in seconds.' },
+      },
     },
   },
 ];

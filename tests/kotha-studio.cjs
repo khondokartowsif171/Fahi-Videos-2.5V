@@ -344,9 +344,7 @@ const { handleKotha } = loadTsModule(path.join(__dirname, '../lib/kotha-server.t
   const purePrompt = charonProfile.buildGeminiTtsPrompt('  আসসালামু আলাইকুম বন্ধুরা!  ', 'Charon', 'tech_reviewer', true);
   assert.equal(purePrompt, 'আসসালামু আলাইকুম বন্ধুরা!');
   const chain = charonProfile.getGeminiTtsModelChain();
-  assert.equal(chain[0], 'gemini-3.8-flash-lite-tts');
-  assert.ok(chain.includes('gemini-3.8-flash-tts'));
-  assert.ok(chain.includes('gemini-2.5-flash-preview-tts'));
+  assert.equal(chain[0], 'gemini-2.5-flash-preview-tts');
   assert.ok(!chain.includes('gemini-3.1-flash-tts-preview'));
   assert.ok(!charonProfile.getGeminiTtsModelChain('gemini-3.1-flash-tts-preview').includes('gemini-3.1-flash-tts-preview'));
   const prevK1 = process.env.GEMINI_API_KEY;

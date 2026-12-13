@@ -109,9 +109,9 @@ async function rpcCall(method, params, headers = {}) {
   assert.equal(manifest.status, 'ok');
   assert.equal(manifest.freeTierReady, true);
   assert.equal(manifest.mcpServer.name, 'fahi-videos-mcp-connector');
-  assert.equal(manifest.mcpServer.version, '2.6.0');
+  assert.equal(manifest.mcpServer.version, '2.7.0');
   assert.equal(manifest.mcpServer.license, 'Apache-2.0');
-  assert.equal(manifest.counts.tools, 10);
+  assert.equal(manifest.counts.tools, 12);
   assert.equal(manifest.counts.resources, 4);
   assert.equal(manifest.counts.prompts, 3);
 
@@ -122,11 +122,11 @@ async function rpcCall(method, params, headers = {}) {
   });
   assert.equal(initRes.result.protocolVersion, '2024-11-05');
   assert.equal(initRes.result.serverInfo.name, 'fahi-videos-mcp-connector');
-  assert.equal(initRes.result.serverInfo.version, '2.6.0');
+  assert.equal(initRes.result.serverInfo.version, '2.7.0');
 
-  // 3. Test tools/list (all 10 tools have schemas, annotations, outputSchema, and property descriptions)
+  // 3. Test tools/list (all 12 tools have schemas, annotations, outputSchema, and property descriptions)
   const toolsList = await rpcCall('tools/list');
-  assert.equal(toolsList.result.tools.length, 10);
+  assert.equal(toolsList.result.tools.length, 12);
   for (const tool of toolsList.result.tools) {
     assert.ok(tool.title && tool.description, `Missing title/description on ${tool.name}`);
     assert.ok(tool.annotations && typeof tool.annotations.readOnlyHint === 'boolean', `Missing annotations on ${tool.name}`);
@@ -398,14 +398,14 @@ async function rpcCall(method, params, headers = {}) {
   const serverCard = buildMcpServerCard();
   assert.equal(serverCard.transport.endpoint, 'https://fahi-videos.auraajenticai.cloud/mcp');
   assert.equal(serverCard.authentication.required, false);
-  assert.equal(serverCard.capabilities.tools.count, 10);
+  assert.equal(serverCard.capabilities.tools.count, 12);
   assert.equal(serverCard.capabilities.resources.count, 4);
   assert.equal(serverCard.capabilities.prompts.count, 3);
   assert.equal(serverCard.verification.sealkeeper.badgeSvgUrl, SEALKEEPER_BADGE_URL);
   assert.equal(serverCard.verification.sealkeeper.profileUrl, SEALKEEPER_LISTING_URL);
 
   console.log(
-    'PASS: 100% Free-First MCP Connector (Kotha Studio, YT/FB/Insta/TikTok Downloader, CapCut Video Studio, Free Image Fallback, 10 tools, 4 resources, 3 prompts, 16 AI client configs, SealKeeper telemetry & SEP-1649 discovery card) verified with zero API key.'
+    'PASS: 100% Free-First MCP Connector (Kotha Studio, YT/FB/Insta/TikTok Downloader, CapCut Video Studio, Free Image Fallback, Fahi Motion, 12 tools, 4 resources, 3 prompts, 16 AI client configs, SealKeeper telemetry & SEP-1649 discovery card) verified with zero API key.'
   );
 })().catch((err) => {
   console.error(err);
