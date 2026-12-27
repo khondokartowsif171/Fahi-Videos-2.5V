@@ -313,7 +313,10 @@ export default function App() {
           engineUsed = data.engine || 'gemini-tts';
           finalDuration = Number(data.durationSec) || estDuration;
         } else {
-          if (isEmbedded) { const data=await res.json().catch(()=>({})); throw new Error(data.error || 'Speech provider failed.'); }
+          const data = await res.json().catch(() => ({}));
+          if (isEmbedded || data.code === 'voice_unavailable') {
+            throw Object.assign(new Error(data.error || 'Speech provider failed.'), { code: data.code });
+          }
           audioBytes = createSynthesizedSpeechWav(
             targetScene.banglaScript,
             estDuration,
@@ -368,7 +371,7 @@ export default function App() {
           durationSec: finalDuration,
         };
       } catch (error) {
-        if (isEmbedded) {
+        if (isEmbedded || (error as { code?: string })?.code === 'voice_unavailable') {
           setScenes(prev=>prev.map(s=>s.id===sceneId?{...s,status:'error',audioUrl:undefined,audioRawBytes:undefined,audioWavBytes:undefined}:s));
           setBannerMessage(error instanceof Error ? error.message : 'Speech generation failed.');
           return null;

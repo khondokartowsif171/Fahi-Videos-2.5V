@@ -205,14 +205,30 @@ const { handleKotha } = loadTsModule(path.join(__dirname, '../lib/kotha-server.t
 
   assert.equal(dubbing.VOICE_PERSONAS[0].id, 'Charon');
 
-  // Test 100% free Charon TTS generation without any API key
+  // The free stream is a woman's voice: a man's voice without quota gets a clear answer, never another speaker
+  for (const voiceName of ['Charon', 'Puck']) {
+    const res = await handleKotha(
+      new Request('http://localhost/api/kotha/tts/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'পুরুষ কণ্ঠের পরীক্ষা।', voiceName }),
+      }),
+      ['tts', 'generate']
+    );
+    assert.equal(res.status, 503);
+    const data = await res.json();
+    assert.equal(data.code, 'voice_unavailable');
+    assert.equal(data.audioBase64, undefined);
+  }
+
+  // Test 100% free TTS generation without any API key
   const ttsRes = await handleKotha(
     new Request('http://localhost/api/kotha/tts/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        text: 'আসসালামু আলাইকুম, এটি সম্পূর্ণ ফ্রি চারন বাংলা ভয়েস কভার টেস্ট।',
-        voiceName: 'Charon',
+        text: 'আসসালামু আলাইকুম, এটি সম্পূর্ণ ফ্রি বাংলা ভয়েস কভার টেস্ট।',
+        voiceName: 'Kore',
       }),
     }),
     ['tts', 'generate']

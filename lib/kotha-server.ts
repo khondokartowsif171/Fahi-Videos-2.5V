@@ -285,6 +285,17 @@ export async function handleKothaTtsGenerate(
     }
   }
 
+  // The free stream below has one voice, a woman's. Someone who chose a man's voice gets a clear answer, not a different speaker.
+  if (['Charon', 'Puck', 'Fenrir'].includes(safeVoice)) {
+    return Response.json(
+      {
+        code: 'voice_unavailable',
+        error: `${safeVoice} ভয়েসের ফ্রি কোটা এখন শেষ। একটু পরে আবার চেষ্টা করুন, অথবা নিজের Gemini key বসান। / The free quota of the ${safeVoice} voice is used up for now. Try again later or add your own Gemini key.`,
+      },
+      { status: 503 }
+    );
+  }
+
   // Secondary pure Bengali neural voice stream (100% Free & Unlimited even without API key)
   const banglaMp3Buffer = await fetchNaturalBanglaStreamAudio(cleanText);
   if (banglaMp3Buffer && banglaMp3Buffer.byteLength > 0) {
