@@ -43,7 +43,6 @@ const {
   generateSrtSubtitles,
   estimateBanglaSpeechDuration,
   adaptToneInBangla,
-  createSynthesizedSpeechWav,
   mergeWavBuffers,
   filterScenes,
   resolveUgcStageForScene,
@@ -101,8 +100,17 @@ const explainer = adaptToneInBangla('AI replies to customers', commercial, 'expl
 assert.ok(explainer.startsWith('চলুন দেখে নিই, '));
 assert.ok(!explainer.endsWith('আজই শুরু করুন!'));
 
-const clip1 = createSynthesizedSpeechWav('প্রথম দৃশ্য', 1.5, 200);
-const clip2 = createSynthesizedSpeechWav('দ্বিতীয় দৃশ্য', 1.5, 140);
+const toneClip = (sec) => {
+  const pcm = Buffer.alloc(Math.round(24000 * sec) * 2, 1);
+  const head = Buffer.alloc(44);
+  head.write('RIFF', 0); head.writeUInt32LE(36 + pcm.length, 4); head.write('WAVEfmt ', 8);
+  head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(24000, 24); head.writeUInt32LE(48000, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34);
+  head.write('data', 36); head.writeUInt32LE(pcm.length, 40);
+  return new Uint8Array(Buffer.concat([head, pcm]));
+};
+const clip1 = toneClip(1.5);
+const clip2 = toneClip(1.5);
 assert.ok(clip1.byteLength > 44);
 assert.equal(String.fromCharCode(clip1[0], clip1[1], clip1[2], clip1[3]), 'RIFF');
 assert.equal(String.fromCharCode(clip1[8], clip1[9], clip1[10], clip1[11]), 'WAVE');
@@ -205,8 +213,8 @@ const { handleKotha } = loadTsModule(path.join(__dirname, '../lib/kotha-server.t
 
   assert.equal(dubbing.VOICE_PERSONAS[0].id, 'Charon');
 
-  // The free stream is a woman's voice: a man's voice without quota gets a clear answer, never another speaker
-  for (const voiceName of ['Charon', 'Puck']) {
+  // Without quota every voice gives a clear answer: never another speaker, never a tone instead of speech
+  for (const voiceName of ['Charon', 'Puck', 'Kore', 'Zephyr']) {
     const res = await handleKotha(
       new Request('http://localhost/api/kotha/tts/generate', {
         method: 'POST',
@@ -220,23 +228,6 @@ const { handleKotha } = loadTsModule(path.join(__dirname, '../lib/kotha-server.t
     assert.equal(data.code, 'voice_unavailable');
     assert.equal(data.audioBase64, undefined);
   }
-
-  // Test 100% free TTS generation without any API key
-  const ttsRes = await handleKotha(
-    new Request('http://localhost/api/kotha/tts/generate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: 'আসসালামু আলাইকুম, এটি সম্পূর্ণ ফ্রি বাংলা ভয়েস কভার টেস্ট।',
-        voiceName: 'Kore',
-      }),
-    }),
-    ['tts', 'generate']
-  );
-  assert.equal(ttsRes.status, 200);
-  const ttsData = await ttsRes.json();
-  assert.ok(ttsData.audioBase64 && ttsData.audioBase64.length > 50);
-  assert.ok(['gemini-tts', 'neural-bangla-stream', 'synthesized-wav'].includes(ttsData.engine));
 
   // Test 100% free scene tone adaptation without any API key
   const transRes = await handleKotha(

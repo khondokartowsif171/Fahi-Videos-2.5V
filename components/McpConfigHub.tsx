@@ -58,10 +58,10 @@ const MCP_TOOLS_CATALOG: ToolDef[] = [
     name: 'fahi_generate_bangla_tts',
     category: 'audio',
     badge: '100% Free · 4 Voices',
-    description: 'Generates natural Bangladeshi Bengali speech (WAV/MP3 base64) with 3-tier fallback (Neural Bangla Stream, 24kHz synthesized WAV, and Gemini TTS).',
+    description: 'Generates natural Bangladeshi Bengali speech (24kHz WAV base64) in the voice you choose: Charon, Puck, Kore or Zephyr.',
     sampleArgs: {
       text: 'আসসালামু আলাইকুম! ফাহি ভিডিও স্টুডিওতে স্বাগতম।',
-      voiceName: 'Kore',
+      voiceName: 'Charon',
       durationSec: 3.5,
     },
     promptExample: 'Generate a lively Bengali voiceover saying "স্বাগতম আমাদের নতুন অফারে!" using the Puck voice persona.',

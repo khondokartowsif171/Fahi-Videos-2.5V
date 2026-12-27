@@ -161,19 +161,13 @@ async function rpcCall(method, params, headers = {}) {
   assert.ok(ugcData.scenes[0].banglaScript.includes('অরা স্মার্ট ওয়াচ'));
   assert.ok(ugcData.srtSubtitles.includes('00:00:00,000 -->'));
 
-  // 5. Test tools/call -> fahi_generate_bangla_tts (100% Free Engine without API key)
+  // 5. Test tools/call -> fahi_generate_bangla_tts: without quota it says so and never sends another speaker
   const ttsRes = await rpcCall('tools/call', {
     name: 'fahi_generate_bangla_tts',
-    arguments: {
-      text: 'আসসালামু আলাইকুম, ফাহি ভিডিওস এমসিপি কানেক্টরে স্বাগতম।',
-      voiceName: 'Kore',
-    },
+    arguments: { text: 'আসসালামু আলাইকুম, ফাহি ভিডিওস এমসিপি কানেক্টরে স্বাগতম।' },
   });
-  assert.ok(!ttsRes.result.isError);
-  const ttsData = JSON.parse(ttsRes.result.content[0].text);
-  assert.equal(ttsData.success, true);
-  assert.equal(ttsData.freeTier, true);
-  assert.ok(ttsData.audioBase64.length > 100);
+  assert.equal(ttsRes.result.isError, true);
+  assert.ok(ttsRes.result.content[0].text.includes('Charon'));
 
   // 6. Test tools/call -> fahi_extract_media_info across YouTube, Facebook, Instagram, and TikTok
   for (const [sampleUrl, expectedPlat, minStreams, requireDirect] of [

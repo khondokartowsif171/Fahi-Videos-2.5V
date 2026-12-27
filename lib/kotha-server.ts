@@ -4,10 +4,8 @@ import { readLocalAdminConfig } from './admin-config';
 import { buildGeminiTtsPrompt, collectGeminiApiKeyPool, getGeminiTtsModelChain } from './charon-voice-profile';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
-  createSynthesizedSpeechWav,
   adaptToneInBangla,
   estimateBanglaSpeechDuration,
-  splitBanglaTextIntoTtsChunks,
   buildDynamicEcommerceUgcScenes,
   type EcommerceCategory,
   type VoiceTone,
@@ -123,46 +121,6 @@ function ensureWavHeader(base64Audio: string, mimeType?: string): string {
   return Buffer.concat([header, pcm]).toString('base64');
 }
 
-/**
- * Fetches natural Bengali speech audio (audio/mpeg) in sentence chunks
- * so that even when Gemini TTS hits its 3 RPM free-tier limit (or without any API key),
- * every scene receives a pure, single-voice Bengali narration without synthetic tones or English fallback.
- */
-export async function fetchNaturalBanglaStreamAudio(
-  banglaText: string
-): Promise<Buffer | null> {
-  try {
-    const chunks = splitBanglaTextIntoTtsChunks(banglaText, 165);
-    if (chunks.length === 0) return null;
-
-    const buffers: Buffer[] = [];
-    for (const chunk of chunks) {
-      const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=bn&q=${encodeURIComponent(
-        chunk
-      )}`;
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
-        },
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!response.ok) {
-        return null;
-      }
-      const arrBuf = await response.arrayBuffer();
-      if (arrBuf.byteLength === 0) {
-        return null;
-      }
-      buffers.push(Buffer.from(arrBuf));
-    }
-
-    return buffers.length > 0 ? Buffer.concat(buffers) : null;
-  } catch {
-    return null;
-  }
-}
-
 export async function handleKothaTtsGenerate(
   req: Request,
   body: Record<string, any>
@@ -173,7 +131,6 @@ export async function handleKothaTtsGenerate(
     tone = 'tech_reviewer',
     permanentToneLock = true,
     durationSec,
-    basePitchHz = 112,
   } = body || {};
 
   if (!text || typeof text !== 'string' || !text.trim()) {
@@ -285,57 +242,14 @@ export async function handleKothaTtsGenerate(
     }
   }
 
-  // The free stream below has one voice, a woman's. Someone who chose a man's voice gets a clear answer, not a different speaker.
-  if (['Charon', 'Puck', 'Fenrir'].includes(safeVoice)) {
-    return Response.json(
-      {
-        code: 'voice_unavailable',
-        error: `${safeVoice} ভয়েসের ফ্রি কোটা এখন শেষ। একটু পরে আবার চেষ্টা করুন, অথবা নিজের Gemini key বসান। / The free quota of the ${safeVoice} voice is used up for now. Try again later or add your own Gemini key.`,
-      },
-      { status: 503 }
-    );
-  }
-
-  // Secondary pure Bengali neural voice stream (100% Free & Unlimited even without API key)
-  const banglaMp3Buffer = await fetchNaturalBanglaStreamAudio(cleanText);
-  if (banglaMp3Buffer && banglaMp3Buffer.byteLength > 0) {
-    const audioBase64 = banglaMp3Buffer.toString('base64');
-    setTtsCache(cacheKey, {
-      audioBase64,
-      mimeType: 'audio/mpeg',
-      durationSec: estimatedSec,
-      engine: 'neural-bangla-stream',
-    });
-    return Response.json({
-      audioBase64,
-      mimeType: 'audio/mpeg',
-      durationSec: estimatedSec,
-      engine: 'neural-bangla-stream',
-    });
-  }
-
-  if (embedded()) return Response.json({error:'No speech provider returned spoken audio. Try again or configure your workspace Gemini key.'},{status:502});
-  // Offline hermetic fallback: 24kHz 16-bit mono WAV
-  const wavBytes = createSynthesizedSpeechWav(
-    cleanText,
-    estimatedSec,
-    Number(basePitchHz) || 195
+  // No stand-in speaker: whoever chose a voice gets that voice or a clear answer.
+  return Response.json(
+    {
+      code: 'voice_unavailable',
+      error: `${safeVoice} ভয়েসের ফ্রি কোটা এখন শেষ। একটু পরে আবার চেষ্টা করুন, অথবা নিজের Gemini key বসান। / The free quota of the ${safeVoice} voice is used up for now. Try again later or add your own Gemini key.`,
+    },
+    { status: 503 }
   );
-  const audioBase64 = Buffer.from(wavBytes).toString('base64');
-
-  setTtsCache(cacheKey, {
-    audioBase64,
-    mimeType: 'audio/wav',
-    durationSec: estimatedSec,
-    engine: 'synthesized-wav',
-  });
-
-  return Response.json({
-    audioBase64,
-    mimeType: 'audio/wav',
-    durationSec: estimatedSec,
-    engine: 'synthesized-wav',
-  });
 }
 
 export async function handleKothaTranslateScene(

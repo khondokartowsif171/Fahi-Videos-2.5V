@@ -92,7 +92,7 @@ export const MCP_TOOLS = [
     name: 'fahi_generate_bangla_tts',
     title: 'Generate Bangla Voiceover (TTS)',
     description:
-      '[100% FREE — Zero API Key Needed] Generate natural Bangladeshi Bengali voiceover audio (MP3/24kHz WAV base64) using Kotha Studio 3-tier engine (Free Neural Bangla Stream + Synthesized WAV fallback + optional Gemini TTS).',
+      '[100% FREE — Zero API Key Needed] Generate natural Bangladeshi Bengali voiceover audio (24kHz WAV base64) with Kotha Studio. You get the voice you ask for; when its free quota is used up the tool says so instead of switching to another speaker.',
     annotations: {
       title: 'Generate Bangla Voiceover (TTS)',
       readOnlyHint: true,
@@ -111,8 +111,8 @@ export const MCP_TOOLS = [
         },
         voiceName: {
           type: 'string',
-          enum: ['Kore', 'Puck', 'Charon', 'Zephyr'],
-          default: 'Kore',
+          enum: ['Charon', 'Puck', 'Kore', 'Zephyr'],
+          default: 'Charon',
           description:
             'Voice persona: Kore (Nusrat - Female Brand), Puck (Tanvir - Male Tech), Charon (Rashed - Deep Documentary), Zephyr (Tasnim - Storyteller).',
         },
@@ -912,7 +912,7 @@ async function executeMcpTool(
       case 'fahi_generate_bangla_tts': {
         const res = await handleKothaTtsGenerate(req, {
           text: args.text,
-          voiceName: args.voiceName || 'Kore',
+          voiceName: args.voiceName || 'Charon',
           durationSec: args.durationSec,
         });
         const data = await res.json();
@@ -922,7 +922,7 @@ async function executeMcpTool(
         return mcpJsonResult({
           success: true,
           freeTier: true,
-          voiceName: args.voiceName || 'Kore',
+          voiceName: args.voiceName || 'Charon',
           engine: data.engine,
           mimeType: data.mimeType,
           durationSec: data.durationSec,
@@ -1285,7 +1285,7 @@ async function readMcpResource(
                     freeWithoutApiKey: true,
                     features: [
                       'Scene-by-scene video frame capture & analysis',
-                      '100% Free Bangladeshi Bengali Neural Voice Stream + 24kHz WAV synthesizer',
+                      'Free Bangladeshi Bengali voiceover in 4 voices (Charon, Puck, Kore, Zephyr), 24kHz WAV',
                       'Dynamic E-Commerce & General UGC storyboard builder',
                       'Bilingual .SRT subtitle generator & master WAV merger',
                     ],
@@ -1451,7 +1451,7 @@ function getMcpPrompt(name: string, args: Record<string, any> = {}) {
     case 'bangla-viral-ugc-campaign': {
       const product = args.productName || 'প্রিমিয়াম প্রোডাক্ট';
       const price = args.offerPriceBn || 'বিশেষ ডিসকাউন্ট মূল্যে';
-      const voice = args.voicePersona || 'Kore';
+      const voice = args.voicePersona || 'Charon';
       return {
         description: `Complete 100% Free Bangladeshi UGC campaign workflow for ${product}`,
         messages: [

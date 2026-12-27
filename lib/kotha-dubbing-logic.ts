@@ -31,7 +31,7 @@ export interface SceneItem {
   audioDurationSec?: number;
   voiceUsed?: VoicePersonaId;
   toneUsed?: VoiceTone;
-  sourceEngine?: 'gemini-tts' | 'neural-bangla-stream' | 'synthesized-wav';
+  sourceEngine?: 'gemini-tts';
   customFrameDataUrl?: string;
 }
 
@@ -43,7 +43,6 @@ export interface VoicePersona {
   roleBn: string;
   roleEn: string;
   stylePrompt: string;
-  basePitchHz: number;
   speechRateDefault: number;
 }
 
@@ -57,7 +56,6 @@ export const VOICE_PERSONAS: VoicePersona[] = [
     roleEn: 'Original Charon Tech Reviewer Pro · Locked Dhaka Baritone (100% Free)',
     stylePrompt:
       'Calm, deep, warm, composed Dhaka Bangladeshi male tech reviewer and trusted mentor tone with steady medium pacing, crisp standard Bengali pronunciation, and zero exaggeration',
-    basePitchHz: 112,
     speechRateDefault: 1.0,
   },
   {
@@ -69,7 +67,6 @@ export const VOICE_PERSONAS: VoicePersona[] = [
     roleEn: 'Dynamic SaaS & Tech Presenter · Modern Bangladeshi Accent',
     stylePrompt:
       'Energetic, confident Bangladeshi male tech presenter speaking natural fluent Bengali with crisp emphasis on key product benefits',
-    basePitchHz: 135,
     speechRateDefault: 1.02,
   },
   {
@@ -81,7 +78,6 @@ export const VOICE_PERSONAS: VoicePersona[] = [
     roleEn: 'Bright Brand Narrator · Standard Bangladeshi Accent',
     stylePrompt:
       'Clear, warm, natural Bangladeshi Bengali commercial voiceover artist with articulate Dhaka pronunciation and engaging pacing',
-    basePitchHz: 215,
     speechRateDefault: 1.0,
   },
   {
@@ -93,7 +89,6 @@ export const VOICE_PERSONAS: VoicePersona[] = [
     roleEn: 'Conversational Storyteller & Product Guide',
     stylePrompt:
       'Friendly, conversational Bangladeshi female voiceover with natural breathing pauses and warm customer-centric intonation',
-    basePitchHz: 232,
     speechRateDefault: 1.0,
   },
 ];
@@ -211,49 +206,6 @@ export function estimateBanglaSpeechDuration(
 }
 
 /**
- * Splits a Bengali narration paragraph into sentence/clause chunks <= maxChars
- * so TTS endpoints process the full script smoothly without truncation.
- */
-export function splitBanglaTextIntoTtsChunks(
-  text: string,
-  maxChars = 170
-): string[] {
-  const cleaned = text.trim().replace(/\s+/g, ' ');
-  if (!cleaned) return [];
-  if (cleaned.length <= maxChars) return [cleaned];
-
-  const rawSentences = cleaned.split(/(?<=[।!?—;])\s*/u).filter(Boolean);
-  const chunks: string[] = [];
-  let current = '';
-
-  for (const sentence of rawSentences) {
-    if ((current + ' ' + sentence).trim().length <= maxChars) {
-      current = (current + ' ' + sentence).trim();
-    } else {
-      if (current) chunks.push(current);
-      if (sentence.length <= maxChars) {
-        current = sentence;
-      } else {
-        // Split long sentence by words
-        const words = sentence.split(' ');
-        let sub = '';
-        for (const w of words) {
-          if ((sub + ' ' + w).trim().length <= maxChars) {
-            sub = (sub + ' ' + w).trim();
-          } else {
-            if (sub) chunks.push(sub);
-            sub = w;
-          }
-        }
-        current = sub;
-      }
-    }
-  }
-  if (current) chunks.push(current);
-  return chunks;
-}
-
-/**
  * Adapts a scene's Bangladeshi Bengali script according to the selected VoiceTone.
  */
 export function adaptToneInBangla(
@@ -310,107 +262,13 @@ export function filterScenes(
 }
 
 /**
- * Creates a valid 24kHz 16-bit mono RIFF WAV buffer with natural syllable-cadence prosody
- * so that audio playback, waveform visualization, and WAV export always work reliably.
- */
-export function createSynthesizedSpeechWav(
-  text: string,
-  durationSec = 4.5,
-  baseFreqHz = 185
-): Uint8Array {
-  const sampleRate = 24000;
-  const clampedDuration = Math.max(1.2, Math.min(20, durationSec));
-  const numSamples = Math.floor(sampleRate * clampedDuration);
-  const dataByteLength = numSamples * 2; // 16-bit mono = 2 bytes per sample
-  const buffer = new ArrayBuffer(44 + dataByteLength);
-  const view = new DataView(buffer);
-
-  // RIFF identifier
-  writeAscii(view, 0, 'RIFF');
-  view.setUint32(4, 36 + dataByteLength, true);
-  writeAscii(view, 8, 'WAVE');
-  // fmt chunk
-  writeAscii(view, 12, 'fmt ');
-  view.setUint32(16, 16, true); // PCM chunk size
-  view.setUint16(20, 1, true); // AudioFormat = 1 (PCM)
-  view.setUint16(22, 1, true); // NumChannels = 1 (Mono)
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true); // ByteRate
-  view.setUint16(32, 2, true); // BlockAlign
-  view.setUint16(34, 16, true); // BitsPerSample = 16
-  // data chunk
-  writeAscii(view, 36, 'data');
-  view.setUint32(40, dataByteLength, true);
-
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  const syllableCount = Math.max(4, words.length * 2);
-
-  let phase1 = 0;
-  let phase2 = 0;
-  let phase3 = 0;
-
-  for (let i = 0; i < numSamples; i++) {
-    const t = i / sampleRate;
-    const progress = t / clampedDuration;
-
-    // Syllable cadence envelope (simulating natural speech bursts and micro-pauses)
-    const syllablePos = t * (syllableCount / clampedDuration);
-    const syllableIndex = Math.floor(syllablePos);
-    const syllableFrac = syllablePos - syllableIndex;
-    const charCodeSeed =
-      text.charCodeAt(syllableIndex % Math.max(1, text.length)) || 100;
-
-    const isMicroPause = syllableIndex % 6 === 5 && syllableFrac > 0.45;
-    const syllableEnv = isMicroPause
-      ? 0.02
-      : Math.sin(Math.min(1, syllableFrac * 1.15) * Math.PI) ** 0.75;
-
-    // Global fade-in / fade-out
-    const globalEnv =
-      t < 0.08
-        ? t / 0.08
-        : t > clampedDuration - 0.15
-          ? Math.max(0, (clampedDuration - t) / 0.15)
-          : 1.0;
-
-    // Intonation contour (natural declarative fall + slight pitch modulation per syllable)
-    const pitchMod =
-      1 +
-      0.08 * Math.sin(2 * Math.PI * 1.8 * t) +
-      ((charCodeSeed % 17) - 8) * 0.008 -
-      0.06 * progress;
-
-    const f0 = baseFreqHz * pitchMod;
-    const f1 = f0 * 2.0; // First harmonic / formant
-    const f2 = f0 * 3.0; // Second harmonic
-
-    phase1 += (2 * Math.PI * f0) / sampleRate;
-    phase2 += (2 * Math.PI * f1) / sampleRate;
-    phase3 += (2 * Math.PI * f2) / sampleRate;
-
-    const rawSignal =
-      0.55 * Math.sin(phase1) +
-      0.28 * Math.sin(phase2) +
-      0.12 * Math.sin(phase3);
-
-    const sampleValue = Math.max(
-      -1,
-      Math.min(1, rawSignal * syllableEnv * globalEnv * 0.35)
-    );
-    view.setInt16(44 + i * 2, Math.round(sampleValue * 32767), true);
-  }
-
-  return new Uint8Array(buffer);
-}
-
-/**
  * Merges multiple 24kHz 16-bit mono WAV buffers into a single master WAV buffer
  * by stripping the 44-byte RIFF header from subsequent clips and updating the RIFF/data sizes.
  */
 export function mergeWavBuffers(wavBuffers: Uint8Array[]): Uint8Array {
   const validBuffers = wavBuffers.filter((b) => b && b.byteLength > 44);
   if (validBuffers.length === 0) {
-    return createSynthesizedSpeechWav('অরা এজেন্টিক এআই ক্লাউড', 1.5, 180);
+    return new Uint8Array(0);
   }
   if (validBuffers.length === 1) {
     return new Uint8Array(validBuffers[0]);

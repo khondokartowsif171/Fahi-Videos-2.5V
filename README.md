@@ -16,7 +16,7 @@ Official Directories: **[mcprush](https://mcprush.com/khondokartowsif171/fahi-vi
 
 ## 🚀 Key Features (100% Free Tier Guaranteed)
 
-- **🎙️ Kotha Studio (কণ্ঠধ্বনি)**: Bangladeshi Bengali voiceover dubbing with 4 prebuilt personas (`Kore`, `Puck`, `Charon`, `Zephyr`), 3-tier speech engine (Free Neural Bangla Stream + 24kHz synthesized WAV fallback + optional Gemini TTS), and 64-entry FIFO bounded cache.
+- **🎙️ Kotha Studio (কণ্ঠধ্বনি)**: Bangladeshi Bengali voiceover dubbing with 4 prebuilt personas (`Kore`, `Puck`, `Charon`, `Zephyr`), each scene spoken by the voice you chose (no stand-in speaker), and 64-entry FIFO bounded cache.
 - **📥 Universal Media Downloader**: 100% free multi-engine stream extraction for **YouTube, Facebook, Instagram Reels, and TikTok** with 1080p/720p/MP3 stream fallback.
 - **✂️ CapCut Pro Video Studio**: Browser-based NLE video editing with left-aligned `00:00:00:00` timeline, precision clip trimming (`minIn`/`maxOut`), keyframe easing, CSS mask shapes, HSL/Curves color grading, and `.SRT` subtitle rendering.
 - **☁️ Cloud Project Sync**: Cross-device project sync and Google / email authentication for creators, with automatic offline draft recovery.
@@ -32,7 +32,7 @@ Fahi Videos 2.5V implements the official [Model Context Protocol (MCP)](https://
 
 | Tool Name | Description | Key Arguments |
 |:---|:---|:---|
-| `fahi_generate_bangla_tts` | Generate natural Bengali voiceovers (WAV/MP3 base64) with 3-tier fallback. | `text`, `voiceName`, `durationSec` |
+| `fahi_generate_bangla_tts` | Generate natural Bengali voiceovers (WAV base64) in the voice you choose. | `text`, `voiceName`, `durationSec` |
 | `fahi_build_ugc_storyboard` | Build multi-scene e-commerce UGC storyboard with scripts, Banglish guides, and SRT. | `productName`, `category`, `offerPriceBn`, `tone` |
 | `fahi_translate_and_adapt_scene` | Translate & culturally adapt an English scene summary into Dhaka-standard Bengali script. | `englishSummary`, `onScreenText`, `currentBangla`, `tone` |
 | `fahi_generate_srt_subtitles` | Generate formatted `.SRT` subtitles and 30fps CapCut SMPTE timecodes for scenes. | `scenes`, `bilingual` |

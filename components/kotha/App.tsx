@@ -33,7 +33,6 @@ import {
   estimateBanglaSpeechDuration,
   adaptToneInBangla,
   generateSrtSubtitles,
-  createSynthesizedSpeechWav,
   mergeWavBuffers,
   filterScenes,
 } from './utils/dubbingLogic';
@@ -297,34 +296,16 @@ export default function App() {
             permanentToneLock: persona.id === 'Charon',
             stylePrompt: persona.stylePrompt,
             durationSec: estDuration,
-            basePitchHz: persona.basePitchHz,
           }),
         });
 
-        let audioBytes: Uint8Array;
-        let mimeType = 'audio/wav';
-        let engineUsed: SceneItem['sourceEngine'] = 'gemini-tts';
-        let finalDuration = estDuration;
-
-        if (res.ok) {
-          const data = await res.json();
-          audioBytes = base64ToUint8Array(data.audioBase64);
-          mimeType = data.mimeType || 'audio/wav';
-          engineUsed = data.engine || 'gemini-tts';
-          finalDuration = Number(data.durationSec) || estDuration;
-        } else {
-          const data = await res.json().catch(() => ({}));
-          if (isEmbedded || data.code === 'voice_unavailable') {
-            throw Object.assign(new Error(data.error || 'Speech provider failed.'), { code: data.code });
-          }
-          audioBytes = createSynthesizedSpeechWav(
-            targetScene.banglaScript,
-            estDuration,
-            persona.basePitchHz
-          );
-          mimeType = 'audio/wav';
-          engineUsed = 'synthesized-wav';
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.audioBase64) {
+          throw new Error(data.error || (isEn ? 'The voice could not be made. Please try again.' : 'ভয়েস তৈরি হয়নি। আবার চেষ্টা করুন।'));
         }
+        const audioBytes = base64ToUint8Array(data.audioBase64);
+        const mimeType: string = data.mimeType || 'audio/wav';
+        let finalDuration = Number(data.durationSec) || estDuration;
 
         const blob = new Blob([audioBytes as unknown as BlobPart], {
           type: mimeType,
@@ -335,14 +316,7 @@ export default function App() {
           ? await spokenWav(audioBytes).catch(() => null)
           : null;
         if (decodedSpeech) finalDuration = decodedSpeech.duration;
-        const wavForExport = decodedSpeech ? decodedSpeech.bytes :
-          mimeType === 'audio/wav'
-            ? audioBytes
-            : createSynthesizedSpeechWav(
-                targetScene.banglaScript,
-                finalDuration,
-                persona.basePitchHz
-              );
+        const wavForExport = decodedSpeech ? decodedSpeech.bytes : audioBytes;
 
         setScenes((prev) =>
           prev.map((s) =>
@@ -357,7 +331,7 @@ export default function App() {
                   audioDurationSec: finalDuration,
                   voiceUsed: persona.id,
                   toneUsed: tone,
-                  sourceEngine: engineUsed,
+                  sourceEngine: 'gemini-tts',
                 }
               : s
           )
@@ -371,49 +345,12 @@ export default function App() {
           durationSec: finalDuration,
         };
       } catch (error) {
-        if (isEmbedded || (error as { code?: string })?.code === 'voice_unavailable') {
-          setScenes(prev=>prev.map(s=>s.id===sceneId?{...s,status:'error',audioUrl:undefined,audioRawBytes:undefined,audioWavBytes:undefined}:s));
-          setBannerMessage(error instanceof Error ? error.message : 'Speech generation failed.');
-          return null;
-        }
-        const wavBytes = createSynthesizedSpeechWav(
-          targetScene.banglaScript,
-          estDuration,
-          persona.basePitchHz
-        );
-        const blob = new Blob([wavBytes as unknown as BlobPart], {
-          type: 'audio/wav',
-        });
-        const audioUrl = URL.createObjectURL(blob);
-
-        setScenes((prev) =>
-          prev.map((s) =>
-            s.id === sceneId
-              ? {
-                  ...s,
-                  status: 'ready',
-                  audioUrl,
-                  audioRawBytes: wavBytes,
-                  audioWavBytes: wavBytes,
-                  audioMimeType: 'audio/wav',
-                  audioDurationSec: estDuration,
-                  voiceUsed: persona.id,
-                  toneUsed: tone,
-                  sourceEngine: 'synthesized-wav',
-                }
-              : s
-          )
-        );
-        return {
-          audioUrl,
-          rawBytes: wavBytes,
-          wavBytes,
-          mimeType: 'audio/wav',
-          durationSec: estDuration,
-        };
+        setScenes(prev=>prev.map(s=>s.id===sceneId?{...s,status:'error',audioUrl:undefined,audioRawBytes:undefined,audioWavBytes:undefined}:s));
+        setBannerMessage(error instanceof Error ? error.message : 'Speech generation failed.');
+        return null;
       }
     },
-    [selectedPersonaId, selectedTone, speechSpeed]
+    [selectedPersonaId, selectedTone, speechSpeed, isEn]
   );
 
   const handleGenerateSingleScene = async (sceneId: string) => {
@@ -474,7 +411,7 @@ export default function App() {
 
     setIsBatchGenerating(false);
     setBatchProgress(null);
-    if (failedScenes) { setBannerMessage(`${failedScenes} scene(s) failed speech generation. Retry the failed scenes before exporting.`); return; }
+    if (failedScenes) { setBannerMessage(isEn ? `The voice for ${failedScenes} scene(s) was not made, most likely because the free quota is used up. Try again later or add your own Gemini key.` : `${failedScenes}টি দৃশ্যের ভয়েস তৈরি হয়নি, সম্ভবত ফ্রি কোটা শেষ। একটু পরে আবার চেষ্টা করুন, অথবা নিজের Gemini key বসান।`); return; }
     setBannerMessage(
       isEn
         ? `All ${scenesWithScript.length} scenes are ready (${activePersona.nameEn})! Click "Play All" or "Record Dynamic Video".`
@@ -808,39 +745,16 @@ export default function App() {
       return;
     }
 
-    const wavBytes =
-      target.audioWavBytes ||
-      createSynthesizedSpeechWav(
-        target.banglaScript,
-        estimateBanglaSpeechDuration(target.banglaScript, speechSpeed),
-        activePersona.basePitchHz
-      );
-
-    const blob = new Blob([wavBytes as unknown as BlobPart], {
-      type: 'audio/wav',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Scene_${String(target.sceneNumber).padStart(2, '0')}_Bangla_Voice.wav`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setBannerMessage(isEn ? 'Generate the voice for this scene first.' : 'আগে এই দৃশ্যের ভয়েস তৈরি করুন।');
   };
 
   const handleDownloadMergedMasterWav = () => {
     if (scenes.length === 0) return;
-    if (isEmbedded && scenes.some(s=>s.status!=='ready'||!s.audioWavBytes||s.sourceEngine==='synthesized-wav')) { setBannerMessage('Generate spoken audio for every scene before exporting Master WAV.'); return; }
-    const buffers = scenes.map(
-      (s) =>
-        s.audioWavBytes ||
-        createSynthesizedSpeechWav(
-          s.banglaScript,
-          estimateBanglaSpeechDuration(s.banglaScript, speechSpeed),
-          activePersona.basePitchHz
-        )
-    );
+    const buffers = scenes.flatMap((s) => (s.status === 'ready' && s.audioWavBytes ? [s.audioWavBytes] : []));
+    if (buffers.length !== scenes.length) {
+      setBannerMessage(isEn ? 'Generate the voice for every scene before exporting the Master WAV.' : 'মাস্টার অডিও নামানোর আগে সব দৃশ্যের ভয়েস তৈরি করুন।');
+      return;
+    }
     const mergedBytes = mergeWavBuffers(buffers);
     const blob = new Blob([mergedBytes as unknown as BlobPart], {
       type: 'audio/wav',
@@ -887,13 +801,13 @@ export default function App() {
     if (scenes.length === 0) return;
     const payload = {
       projectTitle,
-      voicePersona: isEmbedded && scenes.some(s=>s.sourceEngine==='neural-bangla-stream') ? 'Google Translate Bengali default voice' : activePersona.nameEn,
+      voicePersona: activePersona.nameEn,
       tone: selectedTone,
       totalScenes: scenes.length,
       scenes: scenes.map((s) => ({
         sceneNumber: s.sceneNumber,
         speechEngine: s.sourceEngine || 'not-generated',
-        actualVoice: s.sourceEngine==='neural-bangla-stream'?'Google Translate Bengali default voice':activePersona.nameEn,
+        actualVoice: activePersona.nameEn,
         timeRange: s.timeRangeLabel,
         titleEn: s.titleEn,
         titleBn: s.titleBn,
@@ -1195,11 +1109,12 @@ export default function App() {
                           voiceName: selectedPersonaId,
                           tone: 'tech_reviewer',
                           permanentToneLock: selectedPersonaId === 'Charon',
-                          basePitchHz: activePersona.basePitchHz,
                         }),
                       });
-                      if (res.ok) {
-                        const data = await res.json();
+                      const data = await res.json().catch(() => ({}));
+                      if (!res.ok || !data.audioBase64) {
+                        setBannerMessage(data.error || (isEn ? 'The voice could not be made. Please try again.' : 'ভয়েস তৈরি হয়নি। আবার চেষ্টা করুন।'));
+                      } else {
                         const bytes = base64ToUint8Array(data.audioBase64);
                         const url = URL.createObjectURL(
                           new Blob([bytes as unknown as BlobPart], {
@@ -1215,8 +1130,8 @@ export default function App() {
                         await player.play();
                         setBannerMessage(
                           isEn
-                            ? `Playing Free ${selectedPersonaId} preview (${data.engine || 'gemini-tts'})`
-                            : `ফ্রি ${selectedPersonaId} ভয়েস প্রিভিউ চলছে (${data.engine === 'gemini-tts' ? 'Charon Studio Pro · Free' : data.engine})`
+                            ? `Playing the ${selectedPersonaId} preview`
+                            : `${selectedPersonaId} ভয়েসের নমুনা চলছে`
                         );
                       }
                     } catch {
@@ -1325,7 +1240,7 @@ export default function App() {
             <div className="flex items-center gap-2 text-slate-200 font-bangla">
               <Sparkles className="w-4 h-4 text-teal-400 shrink-0" />
               <span>{bannerMessage}</span>
-              {isEmbedded && scenes.find(s=>s.id===selectedSceneId)?.sourceEngine && <span className="block text-xs">Speech engine: {scenes.find(s=>s.id===selectedSceneId)?.sourceEngine==='neural-bangla-stream'?'Google Translate Bengali TTS (default voice)':scenes.find(s=>s.id===selectedSceneId)?.sourceEngine}</span>}
+              {isEmbedded && scenes.find(s=>s.id===selectedSceneId)?.sourceEngine && <span className="block text-xs">Speech engine: {scenes.find(s=>s.id===selectedSceneId)?.sourceEngine}</span>}
               {exportDownload && <a href={exportDownload.url} download={exportDownload.name} className="block text-xs underline">Download {exportDownload.name}</a>}
               {exportDownload && <CloudExport key={exportDownload.url} source={exportDownload.url} name={exportDownload.name}/>}
             </div>
