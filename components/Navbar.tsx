@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import FahiVidsLogo from './FahiVidsLogo';
 import PwaInstallButton from './PwaInstallButton';
-import GeminiApiBox from './GeminiApiBox';
 import UserSettingsModal from './UserSettingsModal';
 import AdminLoginModal from './AdminLoginModal';
 import { signOutUser, type FahiUser } from '@/lib/supabase-client';
@@ -48,7 +47,6 @@ export default function Navbar({
   currentUser,
   onOpenAuthModal,
 }: NavbarProps) {
-  const [apiBoxOpen, setApiBoxOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
 
@@ -238,7 +236,6 @@ export default function Navbar({
       )}
 
       {/* Modals */}
-      <GeminiApiBox isOpen={apiBoxOpen} onClose={() => setApiBoxOpen(false)} />
       <UserSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <AdminLoginModal isOpen={adminModalOpen} onClose={() => setAdminModalOpen(false)} />
 

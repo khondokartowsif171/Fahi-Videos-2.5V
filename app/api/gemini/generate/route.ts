@@ -3,6 +3,8 @@ import { studioProviderRequest } from '@/lib/studio-server';
 import { GoogleGenAI } from "@google/genai";
 import { NextRequest, NextResponse } from "next/server";
 
+import { readLocalAdminConfig } from '@/lib/admin-config';
+
 export const dynamic = "force-dynamic";
 
 // Initialize Gemini Client
@@ -78,29 +80,22 @@ export async function POST(req: NextRequest) {
   }
 
   // ── n8n Webhook Routing ──────────────────────────────────────────────────
-  // If client passes 'x-n8n-webhook-url', forward payload to n8n webhook.
-  // If n8n returns success, return n8n output. If n8n fails or 404s, fall back to direct Gemini.
-  const n8nWebhookUrl = req.headers.get("x-n8n-webhook-url");
+  // The webhook address comes only from the admin's saved settings, never from the caller,
+  // and no AI key is sent to it. If n8n fails or answers nothing, Gemini answers directly.
+  const adminConfig = readLocalAdminConfig();
+  const n8nWebhookUrl = adminConfig.useN8n ? adminConfig.n8nWebhookUrl : "";
   if (n8nWebhookUrl) {
     try {
       const n8nPayload = {
         ...reqBody,
-        apiKey: apiKey || "",
         action: reqBody.task || "generate",
         source: "fahi-videos",
       };
 
-      const n8nHeaders: Record<string, string> = { 
-        "Content-Type": "application/json" 
-      };
-      const n8nApiKey = req.headers.get("x-n8n-api-key");
-      if (n8nApiKey) {
-        n8nHeaders["X-N8N-API-KEY"] = n8nApiKey;
-      }
-
       const n8nResponse = await fetch(n8nWebhookUrl, {
         method: "POST",
-        headers: n8nHeaders,
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(60_000),
         body: JSON.stringify(n8nPayload),
       });
 

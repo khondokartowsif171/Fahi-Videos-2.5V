@@ -68,6 +68,9 @@ export default function AuthModal({
       if (res.error) {
         setErrorMsg(res.error);
         setGoogleLoading(false);
+      } else if (res.openedTab) {
+        setInfoMsg("Finish the Google login in the new tab, then come back here.");
+        setGoogleLoading(false);
       }
     } catch (err: any) {
       setErrorMsg(err?.message || "Failed to start Google sign-in.");

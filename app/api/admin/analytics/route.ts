@@ -1,65 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  authorizeAdminRequest,
+  SUPABASE_ANON_KEY,
+  SUPABASE_URL,
+} from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
-
-const SUPABASE_URL = (
-  process.env.NEXT_PUBLIC_SUPABASE_URL ||
-  "https://spkrpwlavvbeooxijubv.supabase.co"
-).replace(/\/+$/, "");
-
-const SUPABASE_ANON_KEY =
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwa3Jwd2xhdnZiZW9veGlqdWJ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI5NTIwODQsImV4cCI6MjEwODUyODA4NH0.cMOHFmKwBYw4hDbLu6Q4EwRB7pXIT9V2D9A42lq2J2A";
-
-const ADMIN_EMAILS = new Set([
-  "ceo@auraajenticai.cloud",
-  "auraajenticai@gmail.com",
-]);
 
 const LEGACY_SEED_EMAILS = new Set([
   "demo@fahivids.cloud",
   "auraajenticai@gmail.com",
 ]);
-
-interface AdminCaller {
-  email: string;
-  jwt: string;
-}
-
-/** Verify caller holds a valid Supabase Auth JWT belonging to an admin account. */
-async function authorizeAdminRequest(
-  req: NextRequest
-): Promise<AdminCaller | null> {
-  const authHeader = req.headers.get("authorization") || "";
-  const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
-  const jwt = match?.[1]?.trim();
-  if (!jwt || jwt === SUPABASE_ANON_KEY) return null;
-
-  try {
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${jwt}`,
-      },
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    const user = await res.json();
-    const email = String(user?.email || "")
-      .trim()
-      .toLowerCase();
-    const metaRole = String(
-      user?.user_metadata?.role || user?.app_metadata?.role || ""
-    )
-      .trim()
-      .toLowerCase();
-    if (!email) return null;
-    if (!ADMIN_EMAILS.has(email) && metaRole !== "admin") return null;
-    return { email, jwt };
-  } catch {
-    return null;
-  }
-}
 
 function resolveUserDisplayName(
   email: string,

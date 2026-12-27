@@ -7,6 +7,7 @@ import {
   syncAuraAccessWithSupabase,
   fetchAuraAccessFromSupabase,
 } from "@/lib/admin-config";
+import { authorizeAdminRequest } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +26,15 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     hasMasterKey: Boolean(local.geminiApiKey || process.env.GEMINI_API_KEY),
     status: isApproved ? "approved" : isRequested ? "requested" : "none",
-    approvedEmails,
-    requestedEmails,
+    // Other people's emails are for the admin only.
+    ...((await authorizeAdminRequest(req))
+      ? {
+          approvedEmails,
+          requestedEmails,
+          n8nWebhookUrl: local.n8nWebhookUrl,
+          useN8n: local.useN8n,
+        }
+      : {}),
   });
 }
 
@@ -49,7 +57,7 @@ export async function POST(req: NextRequest) {
         );
       }
       if (approvedEmails.includes(email)) {
-        return NextResponse.json({ status: "approved", approvedEmails, requestedEmails });
+        return NextResponse.json({ status: "approved" });
       }
       const nextRequested = Array.from(new Set([...requestedEmails, email]));
       writeLocalAdminConfig({
@@ -59,11 +67,15 @@ export async function POST(req: NextRequest) {
         updatedAt: new Date().toISOString(),
       });
       await syncAuraAccessWithSupabase(approvedEmails, nextRequested);
-      return NextResponse.json({
-        status: "requested",
-        approvedEmails,
-        requestedEmails: nextRequested,
-      });
+      return NextResponse.json({ status: "requested" });
+    }
+
+    // Everything below changes who gets in, the AI key or the webhook: admin login only.
+    if (!(await authorizeAdminRequest(req))) {
+      return NextResponse.json(
+        { error: "Admin login required" },
+        { status: 401 }
+      );
     }
 
     if (action === "toggle_aura_approval") {

@@ -64,7 +64,7 @@ export interface AdminAnalyticsEvent {
   metadata?: Record<string, any>;
 }
 
-const SESSION_STORAGE_KEY = "fahi_auth_session_v1";
+export const SESSION_STORAGE_KEY = "fahi_auth_session_v1";
 const OAUTH_PKCE_STORAGE_KEY = "fahi_oauth_pkce_v1";
 const LOCAL_USERS_KEY = "fahi_registered_users_v1";
 const ADMIN_USERS_INDEX_KEY = "fahi_admin_users_index_v1";
@@ -545,6 +545,18 @@ export async function updateAdminSupabasePassword(
   }
 }
 
+/** Admin settings call, signed with the admin login. */
+export async function adminConfigFetch(init: RequestInit = {}): Promise<Response> {
+  const token = await ensureAdminSupabaseSession();
+  return fetch("/api/admin/config", {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+}
+
 export async function ensureAdminSupabaseSession(
   email?: string,
   password?: string
@@ -1020,7 +1032,7 @@ function readAndClearStoredPkce(): StoredPkceState | null {
 
 export async function signInWithGoogleOAuth(
   pendingTab?: string | null
-): Promise<{ error?: string }> {
+): Promise<{ error?: string; openedTab?: boolean }> {
   if (typeof window === "undefined") {
     return { error: "Google sign-in requires a browser session." };
   }
@@ -1055,6 +1067,14 @@ export async function signInWithGoogleOAuth(
       redirectTo,
       codeChallenge,
     });
+    // Google refuses to open inside another page (the CRM tab), so there it gets its own tab.
+    // That tab finishes the login; this one hears it through the shared browser storage.
+    if (window.self !== window.top) {
+      const tab = window.open(authUrl, "_blank");
+      return tab
+        ? { openedTab: true }
+        : { error: "Your browser blocked the login tab. Allow pop-ups, or press Open Fullscreen." };
+    }
     window.location.assign(authUrl);
     return {};
   } catch (err: any) {

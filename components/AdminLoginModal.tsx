@@ -31,6 +31,7 @@ import {
   getAdminAnalyticsEvents,
   fetchCloudAdminAnalytics,
   toggleBlockUserEmail,
+  adminConfigFetch,
   getSupabaseConfig,
   hasValidAdminSession,
   authenticateAdminWithSupabase,
@@ -105,6 +106,7 @@ export default function AdminLoginModal({ isOpen, onClose }: AdminLoginModalProp
   const [supabaseUrl, setSupabaseUrl] = useState("");
   const [supabaseAnonKey, setSupabaseAnonKey] = useState("");
   const [useN8n, setUseN8n] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [aiUhdEnabled, setAiUhdEnabled] = useState(true);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -123,7 +125,7 @@ export default function AdminLoginModal({ isOpen, onClose }: AdminLoginModalProp
       setSyncingCloud(true);
       const [cloud, auraRes] = await Promise.all([
         fetchCloudAdminAnalytics(),
-        fetch("/api/admin/config").catch(() => null),
+        adminConfigFetch().catch(() => null),
       ]);
       if (cloud.users) {
         setUsersList(getAdminUsersList());
@@ -139,6 +141,10 @@ export default function AdminLoginModal({ isOpen, onClose }: AdminLoginModalProp
         if (Array.isArray(auraData.requestedEmails)) {
           setRequestedAuraEmails(auraData.requestedEmails);
         }
+        if (typeof auraData.n8nWebhookUrl === "string") {
+          setN8nWebhookUrl(auraData.n8nWebhookUrl);
+          setUseN8n(Boolean(auraData.useN8n));
+        }
       }
       setSyncingCloud(false);
     }
@@ -152,10 +158,8 @@ export default function AdminLoginModal({ isOpen, onClose }: AdminLoginModalProp
 
       const supaCfg = getSupabaseConfig();
       setGeminiApiKey(localStorage.getItem("fahi_gemini_api_key") || "");
-      setN8nWebhookUrl(localStorage.getItem("fahi_n8n_webhook_url") || "");
       setSupabaseUrl(supaCfg.supabaseUrl);
       setSupabaseAnonKey(supaCfg.supabaseAnonKey);
-      setUseN8n(localStorage.getItem("fahi_use_n8n") === "true");
       setAiUhdEnabled(localStorage.getItem("fahi_ai_uhd") !== "false");
 
       if (logged) {
@@ -330,25 +334,33 @@ export default function AdminLoginModal({ isOpen, onClose }: AdminLoginModalProp
     }
   };
 
-  const handleSaveAdminSettings = () => {
+  const handleSaveAdminSettings = async () => {
+    setSaveError("");
     if (typeof window !== "undefined") {
       localStorage.setItem("fahi_gemini_api_key", geminiApiKey.trim());
-      localStorage.setItem("fahi_n8n_webhook_url", n8nWebhookUrl.trim());
+      localStorage.removeItem("fahi_n8n_webhook_url");
       localStorage.setItem("fahi_supabase_url", supabaseUrl.trim());
       localStorage.setItem("fahi_supabase_anon_key", supabaseAnonKey.trim());
-      localStorage.setItem("fahi_use_n8n", String(useN8n));
+      localStorage.removeItem("fahi_use_n8n");
       localStorage.setItem("fahi_ai_uhd", String(aiUhdEnabled));
 
-      fetch("/api/admin/config", {
+      const saved = await adminConfigFetch({
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "save_config",
           geminiApiKey: geminiApiKey.trim(),
           n8nWebhookUrl: n8nWebhookUrl.trim(),
           useN8n,
         }),
-      }).catch(() => {});
+      }).catch(() => null);
+      if (!saved?.ok) {
+        setSaveError(
+          saved?.status === 401
+            ? "Your admin login has expired. Log in again, then save."
+            : "Not saved. Check the internet and try again."
+        );
+        return;
+      }
 
       window.dispatchEvent(
         new CustomEvent("fahi-admin-settings-change", {
@@ -377,9 +389,8 @@ export default function AdminLoginModal({ isOpen, onClose }: AdminLoginModalProp
 
   const handleToggleAuraApproval = async (email: string) => {
     try {
-      const res = await fetch("/api/admin/config", {
+      const res = await adminConfigFetch({
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "toggle_aura_approval",
           email,
@@ -1427,6 +1438,9 @@ export default function AdminLoginModal({ isOpen, onClose }: AdminLoginModalProp
                   </div>
                 </div>
 
+                {saveError && (
+                  <p role="alert" className="text-xs text-rose-300">{saveError}</p>
+                )}
                 {/* Save Button */}
                 <button
                   onClick={handleSaveAdminSettings}

@@ -17,6 +17,7 @@ import McpConfigHub from "@/components/McpConfigHub";
 import SiteFooter from "@/components/SiteFooter";
 import {
   getCurrentUser,
+  SESSION_STORAGE_KEY,
   handleOAuthCallbackOnLoad,
   recordTrafficVisit,
   type FahiUser,
@@ -133,6 +134,13 @@ export default function Page() {
       }
     };
 
+    // A login finished in another tab (Google, opened from the CRM) also counts here.
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key !== SESSION_STORAGE_KEY) return;
+      handleAuthChange();
+      if (getCurrentUser()) setAuthModalOpen(false);
+    };
+    window.addEventListener("storage", handleStorage);
     window.addEventListener("change-app-tab" as any, handleTabChange);
     window.addEventListener("fahi-user-auth-change" as any, handleAuthChange);
     window.addEventListener("fahi-admin-login-change" as any, handleAuthChange);
@@ -169,6 +177,7 @@ export default function Page() {
     window.addEventListener("error", handleError);
 
     return () => {
+      window.removeEventListener("storage", handleStorage);
       window.removeEventListener("change-app-tab" as any, handleTabChange);
       window.removeEventListener("fahi-user-auth-change" as any, handleAuthChange);
       window.removeEventListener("fahi-admin-login-change" as any, handleAuthChange);
