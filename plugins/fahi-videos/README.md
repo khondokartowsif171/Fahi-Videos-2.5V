@@ -4,7 +4,7 @@
 
 [![Fahi-Videos MCP server](https://mcprush.com/badge/fahi-videos-mcp/card.svg)](https://mcprush.com/to/fahi-videos-mcp?ref=badge)
 
-The official **Fahi Videos 2.5V** plugin for Antigravity, providing AI agents with 10 free-first video production tools, Bangladeshi Bengali voiceover dubbing, social video downloading, and CapCut NLE video editing blueprints.
+The official **Fahi Videos 2.5V** plugin for Antigravity, providing AI agents with 12 free-first video production tools, Bangladeshi Bengali voiceover dubbing, social video downloading, and CapCut NLE video editing blueprints.
 
 ## ✨ Capabilities
 

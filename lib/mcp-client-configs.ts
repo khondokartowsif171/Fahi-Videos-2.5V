@@ -180,7 +180,7 @@ export const MCP_CLIENT_CONFIGS: readonly McpClientConfigDef[] = [
           }),
         },
         instruction:
-          'Requires Node.js installed. Paste into claude_desktop_config.json and restart Claude Desktop to load all 10 tools.',
+          'Requires Node.js installed. Paste into claude_desktop_config.json and restart Claude Desktop to load all 12 tools.',
       },
       mcprush: {
         primary: {
@@ -636,7 +636,7 @@ export const MCP_CLIENT_CONFIGS: readonly McpClientConfigDef[] = [
           }),
         },
         instruction:
-          'Save to devin/mcp_config.json and restart Devin Desktop once so Devin Local loads all 10 tools.',
+          'Save to devin/mcp_config.json and restart Devin Desktop once so Devin Local loads all 12 tools.',
       },
       mcprush: {
         primary: {

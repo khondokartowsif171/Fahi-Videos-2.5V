@@ -20,7 +20,7 @@ Official Directories: **[mcprush](https://mcprush.com/khondokartowsif171/fahi-vi
 - **📥 Universal Media Downloader**: 100% free multi-engine stream extraction for **YouTube, Facebook, Instagram Reels, and TikTok** with 1080p/720p/MP3 stream fallback.
 - **✂️ CapCut Pro Video Studio**: Browser-based NLE video editing with left-aligned `00:00:00:00` timeline, precision clip trimming (`minIn`/`maxOut`), keyframe easing, CSS mask shapes, HSL/Curves color grading, and `.SRT` subtitle rendering.
 - **☁️ Cloud Project Sync**: Cross-device project sync and Google / email authentication for creators, with automatic offline draft recovery.
-- **🤖 World-Class MCP Connector (`/mcp`)**: 10 free-first MCP tools, 4 studio resources, 3 prompts, and a zero-dependency stdio bridge for Claude Desktop, Cursor, Windsurf, Cline, and Antigravity.
+- **🤖 World-Class MCP Connector (`/mcp`)**: 12 free-first MCP tools, 4 studio resources, 3 prompts, and a zero-dependency stdio bridge for Claude Desktop, Cursor, Windsurf, Cline, and Antigravity.
 
 ---
 
@@ -28,7 +28,7 @@ Official Directories: **[mcprush](https://mcprush.com/khondokartowsif171/fahi-vi
 
 Fahi Videos 2.5V implements the official [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) specification (`v2.6.0`, protocols `2025-06-18`, `2025-03-26`, and `2024-11-05`), enabling AI agents to programmatically control video production, generate Bengali voiceovers, build UGC ads, and extract media streams.
 
-### 🛠️ The 10 MCP Tools
+### 🛠️ The 12 MCP Tools
 
 | Tool Name | Description | Key Arguments |
 |:---|:---|:---|
@@ -42,6 +42,8 @@ Fahi Videos 2.5V implements the official [Model Context Protocol (MCP)](https://
 | `fahi_enhance_cinematic_prompt` | Transform raw concepts into cinema-grade video prompts with camera/lens/lighting rig. | `prompt`, `camera`, `lens`, `lighting`, `motionSpeed` |
 | `fahi_generate_image` | Generate 1280x720 HD thumbnails and scenes with free-tier fallback. | `prompt`, `aspectRatio` |
 | `fahi_crm_leads` | List pipeline leads/stats or add new customer orders in the CRM pipeline. | `action` (`list`, `add`), `customerName`, `phone`, `product` |
+| `fahi_motion_templates` | List the Fahi Motion templates, themes and one example spec. | none |
+| `fahi_motion_create` | Turn a motion spec into a video link that plays and exports in the browser. | `spec` |
 
 ### 📚 Studio Resources (`resources/list` & `resources/read`)
 

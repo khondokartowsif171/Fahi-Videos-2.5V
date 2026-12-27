@@ -138,10 +138,10 @@ export default function Home({ setActiveTab }: HomeProps) {
     {
       id: 'mcp',
       title: 'MCP AI Connector',
-      description: 'Connect Cursor, Claude Desktop, and AI agents with 10 zero-key free studio tools.',
+      description: 'Connect Cursor, Claude Desktop, and AI agents with 12 zero-key free studio tools.',
       icon: Bot,
       color: 'from-cyan-500 to-indigo-500',
-      badge: '10 Tools · Free MCP'
+      badge: '12 Tools · Free MCP'
     },
     {
       id: 'convert',

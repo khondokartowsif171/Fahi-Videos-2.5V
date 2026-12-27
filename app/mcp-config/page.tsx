@@ -9,7 +9,7 @@ import SiteFooter from '@/components/SiteFooter';
 export const metadata: Metadata = {
   title: 'MCP AI Configuration Hub — Fahi Videos 2.5V',
   description:
-    'Official Model Context Protocol (MCP) server configuration hub for Fahi Videos 2.5V. Connect Claude Desktop, Cursor IDE, Windsurf, and AI Agents with 10 free video tools.',
+    'Official Model Context Protocol (MCP) server configuration hub for Fahi Videos 2.5V. Connect Claude Desktop, Cursor IDE, Windsurf, and AI Agents with 12 free video tools.',
 };
 
 export default function McpConfigPage() {

@@ -24,7 +24,7 @@ Activate this skill when the user wants to:
 
 ---
 
-## The 10 MCP Tools Reference
+## The 12 MCP Tools Reference
 
 ### 1. `fahi_generate_bangla_tts`
 Generates natural Bangladeshi Bengali speech audio.
@@ -82,3 +82,10 @@ Queries or captures customer leads in Supabase CRM storage.
 - `action` (string, required): `"list"`, `"capture"`, `"stats"`.
 - `name` (string, optional): Customer name.
 - `phone` (string, optional): Customer phone.
+
+### 11. `fahi_motion_templates`
+Lists the Fahi Motion templates, themes and one example spec. Call it before `fahi_motion_create`. No inputs.
+
+### 12. `fahi_motion_create`
+Turns a motion spec into a video link that plays and exports in the browser.
+- `spec` (object, required): `version`, `title`, `format`, `theme` and `scenes`, as shown by `fahi_motion_templates`.

@@ -180,6 +180,34 @@ const MCP_TOOLS_CATALOG: ToolDef[] = [
     },
     promptExample: 'Show CRM statistics and recent customer inquiries.',
   },
+  {
+    name: 'fahi_motion_templates',
+    category: 'video',
+    badge: 'Start here for motion videos',
+    description: 'Lists the Fahi Motion templates (hook, stat, bullets, chat, compare, steps, product, cta), the themes and one example.',
+    sampleArgs: {},
+    promptExample: 'Show me the Fahi Motion templates and suggest three for a product launch reel.',
+  },
+  {
+    name: 'fahi_motion_create',
+    category: 'video',
+    badge: 'Opens and exports in your browser',
+    description: 'Turns a short motion plan into a video link. The link plays the video and exports MP4 or WebM in your own browser.',
+    sampleArgs: {
+      spec: {
+        version: 1,
+        title: 'নতুন অফার',
+        format: '9:16',
+        theme: 'aura',
+        scenes: [
+          { template: 'hook', props: { text: 'নতুন অফার শুরু', highlight: 'অফার' } },
+          { template: 'bullets', props: { title: 'কী পাচ্ছেন', items: ['ক্যাশ অন ডেলিভারি', 'সারা দেশে ডেলিভারি'] } },
+          { template: 'cta', props: { text: 'আজই অর্ডার করুন', button: 'ইনবক্স করুন' } },
+        ],
+      },
+    },
+    promptExample: 'Make a 9:16 motion video for my new offer: a hook, three benefits and a call to action.',
+  },
 ];
 
 export default function McpConfigHub() {
@@ -688,7 +716,7 @@ export default function McpConfigHub() {
               <span>Interactive MCP Tool Playground (Live Execution)</span>
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Select any of the 10 tools and trigger a real JSON-RPC call directly against the live server.
+              Select any of the {MCP_TOOLS_CATALOG.length} tools and trigger a real JSON-RPC call directly against the live server.
             </p>
           </div>
 
@@ -791,13 +819,13 @@ export default function McpConfigHub() {
         </div>
       </div>
 
-      {/* Visual Catalog of 10 MCP Tools */}
+      {/* Visual catalog of the MCP tools */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
               <Code2 className="w-5 h-5 text-indigo-400" />
-              <span>Full MCP Tools Schema & Capabilities (10 Tools)</span>
+              <span>Full MCP Tools Schema & Capabilities ({MCP_TOOLS_CATALOG.length} Tools)</span>
             </h2>
             <p className="text-xs text-slate-400">
               All tools run on the free core server tier without requiring external API keys.

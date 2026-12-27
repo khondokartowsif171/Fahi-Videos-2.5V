@@ -1554,7 +1554,7 @@ export async function handleMcpJsonRpc(
               icons: MCP_SERVER_INFO.icons,
             },
             instructions:
-              'Fahi Videos 2.5V 100% Free-First MCP Connector. All 10 tools (Kotha Studio Bangla TTS/Storyboards, YT/FB/Insta/TikTok Downloader, CapCut Video Studio Blueprints & SFX, Free Image Fallback, and CRM Leads) work 100% free without requiring a paid API key.',
+              `Fahi Videos 2.5V 100% Free-First MCP Connector. All ${MCP_TOOLS.length} tools (Kotha Studio Bangla TTS/Storyboards, YT/FB/Insta/TikTok Downloader, CapCut Video Studio Blueprints & SFX, Free Image Fallback, and CRM Leads) work 100% free without requiring a paid API key.`,
           },
         };
       }
