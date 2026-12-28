@@ -31,7 +31,8 @@ interface VideoFrameExtractorModalProps {
     newScenes: SceneItem[],
     mode: 'replace' | 'append',
     videoObjectUrl?: string,
-    newProjectTitle?: string
+    newProjectTitle?: string,
+    unseenScenes?: number
   ) => void;
 }
 
@@ -231,7 +232,8 @@ export const VideoFrameExtractorModal: React.FC<VideoFrameExtractorModalProps> =
             builtScenes,
             importMode,
             videoFileUrl,
-            importMode === 'replace' ? nextTitle : undefined
+            importMode === 'replace' ? nextTitle : undefined,
+            capturedFrames.length - (Number(data.seen) || 0)
           );
           onClose();
           return;
@@ -244,7 +246,8 @@ export const VideoFrameExtractorModal: React.FC<VideoFrameExtractorModalProps> =
         fallbackScenes,
         importMode,
         videoFileUrl,
-        importMode === 'replace' ? nextTitle : undefined
+        importMode === 'replace' ? nextTitle : undefined,
+        capturedFrames.length
       );
       onClose();
     } catch {

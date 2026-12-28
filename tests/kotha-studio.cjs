@@ -265,6 +265,42 @@ const { handleKotha } = loadTsModule(path.join(__dirname, '../lib/kotha-server.t
   const framesData = await framesRes.json();
   assert.equal(framesData.scenes.length, 2);
   assert.ok(framesData.scenes[0].banglaScript.length > 10);
+  assert.equal(framesData.seen, 0); // ready-made text is reported as such
+
+  // Gemma looks at the video first: groups of five, one missing group means the answer is not used
+  const realFetch = globalThis.fetch;
+  process.env.CF_AI_ACCOUNT_ID = 'acc';
+  process.env.CF_AI_TOKEN = 'test-token';
+  let gemmaCalls = [];
+  let shortAnswer = false;
+  globalThis.fetch = async (url, options) => {
+    assert.ok(String(url).startsWith('https://api.cloudflare.com/client/v4/accounts/acc/ai/run/'));
+    const content = JSON.parse(options.body).messages[0].content;
+    const pictures = content.filter((p) => p.type === 'image_url').length;
+    gemmaCalls.push(pictures);
+    const answer = pictures
+      ? Array.from({ length: shortAnswer ? pictures - 1 : pictures }, (_, i) => ({ titleBn: 'দৃশ্য', banglaScript: `দেখা দৃশ্য ${i + 1}` }))
+      : { banglaScript: 'নতুন করে লেখা।', phoneticGuide: 'notun' };
+    return Response.json({ success: true, result: { usage: { neurons: 10 }, choices: [{ message: { content: 'json ' + JSON.stringify(answer) } }] } });
+  };
+  const ask = async (route, body) => (await handleKotha(new Request('http://localhost/api/kotha/' + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), [route])).json();
+  try {
+    const seven = Array.from({ length: 7 }, (_, i) => ({ timeRangeLabel: `00:0${i}`, startTimeSec: i, endTimeSec: i + 1, imageDataUrl: 'data:image/jpeg;base64,AAAA' }));
+    const seenAll = await ask('analyze-frames', { frames: seven, tone: 'commercial' });
+    assert.deepEqual(gemmaCalls, [5, 2]);
+    assert.equal(seenAll.seen, 7);
+    assert.equal(seenAll.scenes[5].banglaScript, 'দেখা দৃশ্য 1');
+    shortAnswer = true;
+    const incomplete = await ask('analyze-frames', { frames: seven, tone: 'storytelling' });
+    assert.equal(incomplete.seen, 0);
+    const again = await ask('translate-scene', { englishSummary: 'Opening', currentBangla: 'শুরু।', tone: 'commercial' });
+    assert.equal(again.engine, 'gemma-4');
+    assert.equal(again.banglaScript, 'নতুন করে লেখা।');
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.CF_AI_ACCOUNT_ID;
+    delete process.env.CF_AI_TOKEN;
+  }
 
   // Verify dynamic video renderer geometry, native aspect preservation, & sync timing
   const dynamicRenderer = loadTsModule(

@@ -2,6 +2,7 @@ import { embedded, studioContext } from './studio-context';
 import { studioProviderRequest, idempotentGeneration } from './studio-server';
 import { readLocalAdminConfig } from './admin-config';
 import { buildGeminiTtsPrompt, collectGeminiApiKeyPool, getGeminiTtsModelChain } from './charon-voice-profile';
+import { askGemma, type GemmaPart } from './gemma';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
   adaptToneInBangla,
@@ -270,6 +271,18 @@ export async function handleKothaTranslateScene(
     );
   }
 
+  const instruction = `You are a professional Bangladeshi Bengali voiceover director and scriptwriter in Dhaka.
+Convert the following video scene summary and on-screen text into a natural, fluent Bangladeshi Bengali voiceover narration script ("banglaScript") and a Romanized phonetic reading guide ("phoneticGuide").
+Requested Tone: ${tone}
+On-Screen Text: ${onScreenText}
+English Visual Summary: ${englishSummary}
+Current Bengali Draft: ${currentBangla}`;
+
+  const free = await askGemma([{ text: `${instruction}\nKeep every price, number and name exactly as given. Answer with JSON only: {"banglaScript":"...","phoneticGuide":"..."}` }], 900);
+  if (typeof free?.banglaScript === 'string' && free.banglaScript.trim()) {
+    return Response.json({ banglaScript: free.banglaScript.trim(), phoneticGuide: String(free.phoneticGuide || ''), engine: 'gemma-4' });
+  }
+
   const ai = getGenAIClient(req);
   if (ai) {
     const textModels = [
@@ -286,12 +299,7 @@ export async function handleKothaTranslateScene(
         recordModelAttempt(modelName);
         const response = await ai.models.generateContent({
           model: modelName,
-          contents: `You are a professional Bangladeshi Bengali voiceover director and scriptwriter in Dhaka.
-Convert the following video scene summary and on-screen text into a natural, fluent Bangladeshi Bengali voiceover narration script ("banglaScript") and a Romanized phonetic reading guide ("phoneticGuide").
-Requested Tone: ${tone}
-On-Screen Text: ${onScreenText}
-English Visual Summary: ${englishSummary}
-Current Bengali Draft: ${currentBangla}`,
+          contents: instruction,
           config: {
             responseMimeType: 'application/json',
             responseSchema: {
@@ -342,6 +350,35 @@ Current Bengali Draft: ${currentBangla}`,
   });
 }
 
+interface SeenScene {
+  titleEn?: string;
+  titleBn?: string;
+  onScreenText?: string;
+  englishSummary?: string;
+  banglaScript?: string;
+  phoneticGuide?: string;
+}
+
+/** Gemma looks at five pictures at a time, all groups at once. Null when a group is missing: then Gemini sees the whole video. */
+async function seenByGemma(
+  frames: Array<{ imageDataUrl?: string; timeRangeLabel?: string }>,
+  wanted: (count: number) => string
+): Promise<SeenScene[] | null> {
+  if (!frames.every((f) => /^data:image\/(jpeg|png|webp);base64,/.test(String(f?.imageDataUrl || '')))) return null;
+  const groups: Array<typeof frames> = [];
+  for (let i = 0; i < frames.length; i += 5) groups.push(frames.slice(i, i + 5));
+  const answers = await Promise.all(groups.map((group, g) => {
+    const parts: GemmaPart[] = group.flatMap((f, i) => [
+      { imageDataUrl: String(f.imageDataUrl) },
+      { text: `Frame ${g * 5 + i + 1} of ${frames.length} of one video (${f.timeRangeLabel || '00:00'})` },
+    ]);
+    parts.push({ text: `${wanted(group.length)}\nAnswer with the JSON array only.` });
+    return askGemma(parts, 500 * group.length + 300);
+  }));
+  const complete = answers.every((a, g) => Array.isArray(a) && a.length === groups[g].length && a.every((x) => typeof x?.banglaScript === 'string' && x.banglaScript.trim()));
+  return complete ? answers.flat() : null;
+}
+
 export async function handleKothaAnalyzeFrames(
   req: Request,
   body: Record<string, any>
@@ -372,16 +409,29 @@ export async function handleKothaAnalyzeFrames(
     cleanProduct || cleanOffer || cleanCta || cleanDelivery
   );
 
-  const ai = getGenAIClient(req);
-  let batchAnalyzed: Array<{
-    titleEn?: string;
-    titleBn?: string;
-    onScreenText?: string;
-    englishSummary?: string;
-    banglaScript?: string;
-    phoneticGuide?: string;
-  }> | null = null;
+  const contextInstruction = hasCustomBrief
+    ? `Optional User Context to weave in naturally: ${[
+        cleanProduct && `Subject/Product: ${cleanProduct}`,
+        cleanCategory && `Category: ${cleanCategory}`,
+        cleanOffer && `Offer/Details: ${cleanOffer}`,
+        cleanDelivery && `Delivery/Note: ${cleanDelivery}`,
+        cleanCta && `Call to Action: ${cleanCta}`,
+      ]
+        .filter(Boolean)
+        .join(' | ')}`
+    : 'Describe and narrate purely what is visually happening in each captured video frame (people, gestures, actions, objects, setting, or on-screen text) without inventing any product prices or offers.';
+  const wanted = (count: number) => `Analyze all ${count} captured video frames above in order. ${contextInstruction}
+Return a JSON array of ${count} scene objects. For each frame provide:
+- titleEn: Concise English scene title based on the visual frame
+- titleBn: Concise Bangladeshi Bengali scene title
+- onScreenText: Visible text or key visual action in the frame
+- englishSummary: 1-2 sentence accurate visual summary
+- banglaScript: Natural-sounding Bangladeshi Bengali voiceover narration in ${tone} tone
+- phoneticGuide: Romanized pronunciation guide`;
 
+  let batchAnalyzed: SeenScene[] | null = await seenByGemma(frames, wanted);
+
+  const ai = batchAnalyzed ? null : getGenAIClient(req);
   if (ai) {
     const visionModels = [
       'gemini-3.1-flash-lite',
@@ -416,28 +466,7 @@ export async function handleKothaAnalyzeFrames(
           });
         });
 
-        const contextInstruction = hasCustomBrief
-          ? `Optional User Context to weave in naturally: ${[
-              cleanProduct && `Subject/Product: ${cleanProduct}`,
-              cleanCategory && `Category: ${cleanCategory}`,
-              cleanOffer && `Offer/Details: ${cleanOffer}`,
-              cleanDelivery && `Delivery/Note: ${cleanDelivery}`,
-              cleanCta && `Call to Action: ${cleanCta}`,
-            ]
-              .filter(Boolean)
-              .join(' | ')}`
-          : 'Describe and narrate purely what is visually happening in each captured video frame (people, gestures, actions, objects, setting, or on-screen text) without inventing any product prices or offers.';
-
-        parts.push({
-          text: `Analyze all ${frames.length} captured video frames above in order. ${contextInstruction}
-Return a JSON array of ${frames.length} scene objects. For each frame provide:
-- titleEn: Concise English scene title based on the visual frame
-- titleBn: Concise Bangladeshi Bengali scene title
-- onScreenText: Visible text or key visual action in the frame
-- englishSummary: 1-2 sentence accurate visual summary
-- banglaScript: Natural-sounding Bangladeshi Bengali voiceover narration in ${tone} tone
-- phoneticGuide: Romanized pronunciation guide`,
-        });
+        parts.push({ text: wanted(frames.length) });
 
         const response = await ai.models.generateContent({
           model: modelName,
@@ -493,9 +522,11 @@ Return a JSON array of ${frames.length} scene objects. For each frame provide:
     tone: (tone as VoiceTone) || 'commercial',
   });
 
+  let seen = 0;
   const results = frames.map((_f, i) => {
     const analyzed = batchAnalyzed?.[i];
     if (analyzed && analyzed.banglaScript) {
+      seen++;
       return analyzed;
     }
     const fallback = dynamicFallbackScenes[i] || dynamicFallbackScenes[0];
@@ -509,7 +540,8 @@ Return a JSON array of ${frames.length} scene objects. For each frame provide:
     };
   });
 
-  return Response.json({ scenes: results });
+  // "seen": how many scenes were written from the picture itself; the studio tells the user when it is not all of them.
+  return Response.json({ scenes: results, seen });
 }
 
 async function handleKothaCore(

@@ -842,7 +842,8 @@ export default function App() {
     newScenes: SceneItem[],
     mode: 'replace' | 'append',
     videoObjectUrl?: string,
-    newProjectTitle?: string
+    newProjectTitle?: string,
+    unseenScenes = 0
   ) => {
     stopAllPlayback();
     if (videoObjectUrl) {
@@ -851,6 +852,12 @@ export default function App() {
     if (newProjectTitle) {
       setProjectTitle(newProjectTitle);
     }
+    // Ready-made words are not passed off as words about this video.
+    const notSeen = unseenScenes > 0
+      ? isEn
+        ? ` The AI could not look at ${unseenScenes} scene(s) of your video just now, so those have ready-made text: edit them, or upload again a little later.`
+        : ` তবে ${unseenScenes}টি দৃশ্য AI এখন দেখতে পারেনি, সেগুলোতে তৈরি করা লেখা বসেছে: নিজে ঠিক করে নিন, অথবা একটু পরে ভিডিওটা আবার দিন।`
+      : '';
     if (newScenes.length > 0) {
       if (mode === 'replace') {
         const numbered = newScenes.map((s, idx) => ({
@@ -861,8 +868,8 @@ export default function App() {
         setSelectedSceneId(numbered[0].id);
         setBannerMessage(
           isEn
-            ? `Created new project with ${numbered.length} scenes! Generate voices or record dynamic video now.`
-            : `নতুন প্রজেক্ট তৈরি হয়েছে (${numbered.length}টি দৃশ্য)! এখন ভয়েস তৈরি বা ডাইনামিক ভিডিও রেকর্ড করুন।`
+            ? `Created new project with ${numbered.length} scenes! Generate voices or record dynamic video now.${notSeen}`
+            : `নতুন প্রজেক্ট তৈরি হয়েছে (${numbered.length}টি দৃশ্য)! এখন ভয়েস তৈরি বা ডাইনামিক ভিডিও রেকর্ড করুন।${notSeen}`
         );
       } else {
         setScenes((prev) => {
@@ -875,8 +882,8 @@ export default function App() {
         setSelectedSceneId(newScenes[0].id);
         setBannerMessage(
           isEn
-            ? `Added ${newScenes.length} new scene(s) to the storyboard.`
-            : `${newScenes.length}টি নতুন দৃশ্য স্টোরিবোর্ডে যুক্ত করা হয়েছে।`
+            ? `Added ${newScenes.length} new scene(s) to the storyboard.${notSeen}`
+            : `${newScenes.length}টি নতুন দৃশ্য স্টোরিবোর্ডে যুক্ত করা হয়েছে।${notSeen}`
         );
       }
     } else if (videoObjectUrl) {
