@@ -1,6 +1,6 @@
 # Fahi-Videos AI Studio & MCP Server
 
-> 100% Free AI Video Ad Studio, Bangladeshi Bengali TTS (Original Charon Voiceover), Multi-Platform Reel Extractor, CapCut/Fahi-Cut Timeline Builder, HD Thumbnails, Studio SFX, and Owner-Verified Model Context Protocol (MCP) Server by Aura Ajentic Technologies Ltd.
+> 100% Free AI Video Ad Studio, Bangladeshi Bengali TTS (Original Charon Voiceover), Multi-Platform Reel Extractor, CapCut/Fahi-Cut Timeline Builder, HD Thumbnails, Studio SFX, and Owner-Verified Model Context Protocol (MCP) Server by Aura Ajentic Technologies.
 
 - Web Studio: https://fahi-videos.auraajenticai.cloud/
 - Fahi-Cut Timeline Editor: https://fahi-videos.auraajenticai.cloud/cut
@@ -10,6 +10,15 @@
 - Stork.AI MCP Directory Listing: https://www.stork.ai/mcp/io-github-khondokartowsif171-fahi-videos-mcp
 - GitHub Repository: https://github.com/khondokartowsif171/Fahi-Videos-2.5V
 - Parent Platform: https://auraajenticai.cloud/
+
+## Who Makes It
+- Company: Aura Ajentic Technologies, Dhaka, Bangladesh. Founder: Amirul Islam Redwan. Product name: Aura Ajentic AI (also written Aura Agentic AI). Main site: https://auraajenticai.cloud
+- Google Cloud Partner: https://cloud.google.com/find-a-partner/partner/aura-ajentic-ai
+- Meta Tech Provider. 13 permissions have Advanced Access: `pages_messaging`, `pages_show_list`, `pages_read_engagement`, `instagram_basic`, `instagram_manage_messages`, `whatsapp_business_messaging`, `whatsapp_business_management`, `business_management`, `ads_read`, `ads_management`, `public_profile`, `email`, `openid`.
+- WhatsApp: messages go through Meta's official WhatsApp Cloud API. The number and the WhatsApp Business account belong to the shop, the app can stay on the phone, and Meta bills its message price itself.
+- Claude: Aura is built and looked after with Claude (Claude Code), and its MCP servers connect to Claude as connectors.
+- The other parts: CRM https://client.auraajenticai.cloud · courier https://courier.auraajenticai.cloud · voice and video studio https://fahi-videos.auraajenticai.cloud
+- Contact: ceo@auraajenticai.cloud · hello@auraajenticai.cloud · WhatsApp +880 1317-685758
 
 ## Core Capabilities (12 MCP Tools + Browser Studio)
 1. **Free Bangladeshi Bengali TTS (`Charon` Tech-Review Baritone):** Natural Dhaka Bengali voiceovers with zero user API key required.

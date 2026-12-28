@@ -15,10 +15,10 @@ const FAHI_JSONLD = {
       operatingSystem: "Web, Cloud SaaS, MCP",
       url: "https://fahi-videos.auraajenticai.cloud/",
       description:
-        "100% Free AI Video Ad Studio, Bangladeshi Bengali TTS (Charon Voiceover), Multi-Platform Reel Extractor, CapCut/Fahi-Cut Timeline Builder, HD Thumbnails, Studio SFX, and Official Model Context Protocol (MCP) Server by Aura Ajentic Technologies Ltd.",
+        "100% Free AI Video Ad Studio, Bangladeshi Bengali TTS (Charon Voiceover), Multi-Platform Reel Extractor, CapCut/Fahi-Cut Timeline Builder, HD Thumbnails, Studio SFX, and Official Model Context Protocol (MCP) Server by Aura Ajentic Technologies",
       author: {
         "@type": "Organization",
-        name: "Aura Ajentic Technologies Ltd.",
+        name: "Aura Ajentic Technologies",
         url: "https://auraajenticai.cloud",
       },
       sameAs: [
