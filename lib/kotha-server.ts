@@ -364,7 +364,6 @@ async function seenByGemma(
   frames: Array<{ imageDataUrl?: string; timeRangeLabel?: string }>,
   wanted: (count: number) => string
 ): Promise<SeenScene[] | null> {
-  if (!frames.every((f) => /^data:image\/(jpeg|png|webp);base64,/.test(String(f?.imageDataUrl || '')))) return null;
   const groups: Array<typeof frames> = [];
   for (let i = 0; i < frames.length; i += 5) groups.push(frames.slice(i, i + 5));
   const answers = await Promise.all(groups.map((group, g) => {
@@ -429,9 +428,11 @@ Return a JSON array of ${count} scene objects. For each frame provide:
 - banglaScript: Natural-sounding Bangladeshi Bengali voiceover narration in ${tone} tone
 - phoneticGuide: Romanized pronunciation guide`;
 
-  let batchAnalyzed: SeenScene[] | null = await seenByGemma(frames, wanted);
+  // Without the pictures a model invents scenes: then the ready-made text is used, and "seen" says so.
+  const hasPictures = frames.every((f) => /^data:image\/(jpeg|png|webp);base64,/.test(String(f?.imageDataUrl || '')));
+  let batchAnalyzed: SeenScene[] | null = hasPictures ? await seenByGemma(frames, wanted) : null;
 
-  const ai = batchAnalyzed ? null : getGenAIClient(req);
+  const ai = batchAnalyzed || !hasPictures ? null : getGenAIClient(req);
   if (ai) {
     const visionModels = [
       'gemini-3.1-flash-lite',

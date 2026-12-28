@@ -290,6 +290,11 @@ const { handleKotha } = loadTsModule(path.join(__dirname, '../lib/kotha-server.t
     assert.deepEqual(gemmaCalls, [5, 2]);
     assert.equal(seenAll.seen, 7);
     assert.equal(seenAll.scenes[5].banglaScript, 'দেখা দৃশ্য 1');
+    // A frame that arrives without its picture is never described by a model
+    gemmaCalls = [];
+    const blind = await ask('analyze-frames', { frames: [{ timeRangeLabel: '00:00' }, seven[0]], tone: 'commercial' });
+    assert.equal(blind.seen, 0);
+    assert.deepEqual(gemmaCalls, []);
     shortAnswer = true;
     const incomplete = await ask('analyze-frames', { frames: seven, tone: 'storytelling' });
     assert.equal(incomplete.seen, 0);
