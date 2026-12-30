@@ -8,6 +8,7 @@ const resolve = Module._resolveFilename;
 Module._resolveFilename = function (id, ...rest) { return resolve.call(this, id.startsWith('@/') ? path.join(root, id.slice(2)) : id, ...rest); };
 process.env.AURA_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'fahi-admin-'));
 process.env.GEMINI_API_KEY = 'fixture-server-key';
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'fixture-service-key';
 
 const calls = [];
 const users = {
@@ -44,6 +45,11 @@ const save = { action: 'save_config', n8nWebhookUrl: 'https://n8n.example/hook',
   assert.equal((await config.POST(req(save, { authorization: 'Bearer admin-jwt' }))).status, 200);
   const seen = await (await config.GET(req(null, { authorization: 'Bearer admin-jwt' }))).json();
   assert.equal(seen.n8nWebhookUrl, save.n8nWebhookUrl); assert.ok(seen.requestedEmails.includes('new@example.com'));
+
+  // The access list is read and written with the server's own key only, never the public one.
+  const list = calls.filter((c) => c.url.includes('/fahi_settings'));
+  assert.ok(list.length > 0);
+  for (const c of list) assert.equal(c.init.headers.apikey, 'fixture-service-key');
 
   calls.length = 0;
   const answer = await (await generate.POST(req({ task: 'script' }, { 'x-n8n-webhook-url': 'https://evil.example/', 'x-gemini-api-key': 'visitor-key' }))).json();

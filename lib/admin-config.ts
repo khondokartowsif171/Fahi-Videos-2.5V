@@ -4,9 +4,8 @@ import path from "node:path";
 const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
   "https://spkrpwlavvbeooxijubv.supabase.co";
-const SUPABASE_ANON_KEY =
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwa3Jwd2xhdnZiZW9veGlqdWJ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI5NTIwODQsImV4cCI6MjEwODUyODA4NH0.cMOHFmKwBYw4hDbLu6Q4EwRB7pXIT9V2D9A42lq2J2A";
+// Who may use Aura Studio is private: only the server's own key reads or writes it, never the public one.
+const serviceKey = () => (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
 
 export const DEFAULT_ADMIN_EMAIL = "ceo@auraajenticai.cloud";
 
@@ -61,13 +60,14 @@ export async function syncAuraAccessWithSupabase(
   approvedEmails: string[],
   requestedEmails: string[]
 ) {
+  if (!serviceKey()) return;
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/fahi_settings`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        apikey: serviceKey(),
+        Authorization: `Bearer ${serviceKey()}`,
         Prefer: "resolution=merge-duplicates",
       },
       body: JSON.stringify({
@@ -95,12 +95,13 @@ export async function fetchAuraAccessFromSupabase(): Promise<{
 }> {
   const local = readLocalAdminConfig();
   try {
+    if (!serviceKey()) throw new Error("no server key");
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/fahi_settings?setting_key=eq.aura_access_control&select=*`,
       {
         headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          apikey: serviceKey(),
+          Authorization: `Bearer ${serviceKey()}`,
         },
         cache: "no-store",
       }
