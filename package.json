@@ -10,7 +10,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit --incremental false",
-    "test:auth": "node tests/oauth-helpers.cjs && node tests/admin-config.cjs",
+    "test:auth": "node tests/aura-login.cjs && node tests/oauth-helpers.cjs && node tests/admin-config.cjs",
     "test:aura": "node tests/aura-server.cjs",
     "test:kotha": "node tests/kotha-studio.cjs",
     "test:capcut": "node tests/capcut-studio.cjs",

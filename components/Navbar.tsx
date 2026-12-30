@@ -23,6 +23,7 @@ import PwaInstallButton from './PwaInstallButton';
 import UserSettingsModal from './UserSettingsModal';
 import AdminLoginModal from './AdminLoginModal';
 import { signOutUser, type FahiUser } from '@/lib/supabase-client';
+import { rememberSignOut } from '@/lib/aura-crm';
 
 interface NavbarProps {
   activeTab: string;
@@ -115,7 +116,7 @@ export default function Navbar({
                       <span className="max-w-[120px] truncate">{currentUser.name}</span>
                     </button>
                     <button
-                      onClick={() => void signOutUser()}
+                      onClick={() => { rememberSignOut(); void signOutUser(); }}
                       className="p-2 text-slate-400 hover:text-red-300 hover:bg-red-500/10 rounded-full transition-colors cursor-pointer"
                       title="Sign Out"
                     >
@@ -186,7 +187,7 @@ export default function Navbar({
             {!isEmbedded && <PwaInstallButton compact />}
             {!isEmbedded && currentUser ? (
               <button
-                onClick={() => void signOutUser()}
+                onClick={() => { rememberSignOut(); void signOutUser(); }}
                 className="px-2 py-1.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 rounded-lg text-[11px] font-bold flex items-center gap-1 max-w-[96px] min-w-0 shrink-0"
                 title={`Signed in as ${currentUser.name} (${currentUser.email}) — Tap to Sign Out`}
               >

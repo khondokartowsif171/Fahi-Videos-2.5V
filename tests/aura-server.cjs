@@ -28,7 +28,7 @@ const request=(route,body,custom=headers)=>handleAura(new Request('http://localh
   assert.equal((await request('image/generate',{prompt:'Scene'},{'Content-Type':'application/json'})).status,400);
   const image=await (await request('image/generate',{prompt:'Scene'})).json();assert.equal(image.mimeType,'image/png');
   assert.equal((await request('image/edit',{prompt:'Edit',image:'invalid!',mimeType:'image/png'})).status,400);
-  const tts=await (await request('ugc/generate-voiceover',{text:'বাংলা'})).json();const wav=Buffer.from(tts.audioBase64,'base64');assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal(wav.readUInt32LE(24),24000);assert.equal(wav.readUInt32LE(40),4);assert.equal(tts.model,'gemini-3.8-flash-lite-tts');assert.equal(calls.at(-1).contents,'বাংলা');
+  const tts=await (await request('ugc/generate-voiceover',{text:'বাংলা'})).json();const wav=Buffer.from(tts.audioBase64,'base64');assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal(wav.readUInt32LE(24),24000);assert.equal(wav.readUInt32LE(40),4);assert.equal(tts.model,'gemini-2.5-flash-preview-tts');assert.equal(calls.at(-1).contents,'বাংলা');
   const start=await (await request('veo/generate',{image:'aW1hZ2U=',mimeType:'image/png'})).json();assert.match(start.operationName,/^[a-f0-9-]{36}$/);
   const transition=await (await request('omni',{media:[{data:'aW1hZ2U=',mimeType:'image/png'},{data:'aW1hZ2U=',mimeType:'image/png'}],aspectRatio:'9:16'})).json();assert.ok(transition.jobId);assert.equal(calls.at(-1).config.lastFrame.imageBytes,'aW1hZ2U=');assert.equal(calls.at(-1).config.aspectRatio,'9:16');
   assert.equal((await request('job/'+start.operationName,undefined,{...headers,'x-aura-client-id':'22222222-2222-4222-8222-222222222222'})).status,404);

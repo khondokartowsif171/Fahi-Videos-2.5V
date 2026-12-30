@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { isEmbedded, setupStudioFetch } from "@/lib/studio-client";
 import StudioCloud from "@/components/StudioCloud";
 import Navbar from "@/components/Navbar";
@@ -22,6 +22,7 @@ import {
   recordTrafficVisit,
   type FahiUser,
 } from "@/lib/supabase-client";
+import { followAuraLogin } from "@/lib/aura-crm";
 
 // Tab ID mapping: new nav uses 'downloader'/'editor', legacy used 'youtube'/'video'
 const TAB_ALIASES: Record<string, string> = {
@@ -53,6 +54,8 @@ export default function Page() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalError, setAuthModalError] = useState("");
   const [pendingTab, setPendingTab] = useState<string | null>(null);
+  const waitingTab = useRef<string | null>(null);
+  waitingTab.current = pendingTab;
 
   // Public Home Page + Mandatory Login Gate for Tools (bypassed in embedded mode) + Traffic Analytics
   const handleSelectTab = useCallback((requestedTab: string) => {
@@ -116,7 +119,12 @@ export default function Page() {
       })();
     }
 
-    return cleanup;
+    const stopFollowing = isEmbedded ? () => {} : followAuraLogin();
+
+    return () => {
+      cleanup();
+      stopFollowing();
+    };
   }, [handleSelectTab]);
 
   useEffect(() => {
@@ -129,6 +137,11 @@ export default function Page() {
     const handleAuthChange = () => {
       const updatedUser = getCurrentUser();
       setCurrentUser(updatedUser);
+      if (updatedUser) {
+        setAuthModalOpen(false);
+        if (waitingTab.current) setActiveTabState(waitingTab.current);
+        setPendingTab(null);
+      }
       if (!updatedUser && !isEmbedded) {
         setActiveTabState("home");
       }

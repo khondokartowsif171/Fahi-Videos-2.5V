@@ -1,4 +1,5 @@
 import { auraFetch as fetch } from './api-client';
+import CloudExport from '../CloudExport';
 import { isEmbedded, useStudioProject } from '@/lib/studio-client';
 import React, { useState, useRef, useEffect } from 'react';
 import { TOOLS, ToolModule, default as AuraStudioToolLibrary } from './components/AuraStudioToolLibrary';
@@ -185,6 +186,7 @@ export default function App() {
   const [isGenerating, setGenerating] = useState(false);
   const [generatingLabel, setGeneratingLabel] = useState("Rendering...");
   const [error, setError] = useState<string | null>(null);
+  const [exportDownload, setExportDownload] = useState('');
   const [segments, setSegments] = useState<Segment[]>([]);
   const [selectedSegmentIndex, setSelectedSegmentIndex] = useState<number>(0);
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -831,7 +833,7 @@ CRITICAL RULES:
         blob = await result.blob();
       } else blob = await window.fetch(segment.url).then(r=>r.blob());
       const url = URL.createObjectURL(blob), a=document.createElement('a');
-      a.href=url; a.download='aura-studio.mp4'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),30000);
+      a.href=url; a.download='aura-studio.mp4'; a.click(); setExportDownload(url);
     } catch(err:any) { setError(err.message || 'Export failed.'); }
   };
 
@@ -1642,6 +1644,7 @@ CRITICAL RULES:
 
         {/* Editorial Control Console */}
         <div className="p-4 lg:px-6 lg:py-4 border-t border-[#1a1a1a] bg-black shrink-0">
+          {exportDownload && <div className="mb-3"><CloudExport key={exportDownload} source={exportDownload} name="aura-studio.mp4"/></div>}
 
           {/* Google Flow Creative Suite */}
           <FlowCreativeSuite

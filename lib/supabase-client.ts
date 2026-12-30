@@ -31,7 +31,7 @@ export interface FahiUser {
   refreshToken?: string;
   avatarUrl?: string;
   authMethod?: "google" | "email";
-  provider: "supabase" | "admin" | "local";
+  provider: "supabase" | "admin" | "local" | "aura";
 }
 
 export interface AdminUserRecord {
@@ -253,7 +253,7 @@ export function upsertAdminUserRecord(
           ? "google"
           : user.provider === "admin"
             ? "admin"
-            : user.provider === "supabase"
+            : user.provider === "supabase" || user.provider === "aura"
               ? "email"
               : user.provider || "local";
 

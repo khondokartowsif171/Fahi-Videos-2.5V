@@ -21,6 +21,7 @@ import {
   signUpWithSupabase,
   type FahiUser,
 } from "@/lib/supabase-client";
+import { auraLoginUrl } from "@/lib/aura-crm";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -147,6 +148,15 @@ export default function AuthModal({
             </span>
           </div>
         )}
+
+        {/* The same login as the Aura CRM */}
+        <button
+          type="button"
+          onClick={() => window.open(auraLoginUrl(), window.parent !== window ? "_blank" : "_self")}
+          className="w-full py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs shadow-md transition-all flex items-center justify-center cursor-pointer"
+        >
+          Continue with your Aura CRM account
+        </button>
 
         {/* 1-Click Google OAuth */}
         <button

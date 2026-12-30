@@ -170,7 +170,7 @@ const pageSrc = fs.readFileSync(path.join(root, "app/page.tsx"), "utf8");
 const mcpPageSrc = fs.readFileSync(path.join(root, "app/mcp-config/page.tsx"), "utf8");
 assert(footerSrc.includes("https://auraajenticai.cloud"), "Expected SiteFooter to link to https://auraajenticai.cloud");
 assert(footerSrc.includes("Aura Ajentic AI"), "Expected SiteFooter to display Powered by Aura Ajentic AI");
-assert(footerSrc.includes("Aura Tech Solution"), "Expected SiteFooter to display Aura Tech Solution");
+assert(footerSrc.includes("Aura Ajentic Technologies"), "Expected SiteFooter to display Aura Ajentic Technologies");
 assert(footerSrc.includes("2026"), "Expected SiteFooter to include 2026 copyright year");
 assert(pageSrc.includes("<SiteFooter"), "Expected app/page.tsx to render SiteFooter");
 assert(mcpPageSrc.includes("<SiteFooter"), "Expected app/mcp-config/page.tsx to render SiteFooter");
