@@ -139,7 +139,7 @@ export async function handleKothaTtsGenerate(
   }
 
   const cleanText = text.trim();
-  const safeVoice = ['Charon', 'Kore', 'Puck', 'Zephyr', 'Fenrir'].includes(
+  const safeVoice = ['Charon', 'Puck', 'Fenrir', 'Orus', 'Alnilam', 'Kore', 'Zephyr'].includes(
     voiceName
   )
     ? voiceName

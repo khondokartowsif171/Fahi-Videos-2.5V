@@ -52,9 +52,11 @@ export function collectGeminiApiKeyPool(
   push(req.headers.get('x-gemini-api-key'));
 
   if (includeServerEnv) {
+    // Dedicated Kotha TTS project key runs FIRST so Kotha Studio voiceovers put 0% quota pressure on shared shop chat keys.
+    push(process.env.KOTHA_TTS_GEMINI_API_KEY);
+    push(process.env.GEMINI_API_KEY_3);
     push(process.env.GEMINI_API_KEY);
     push(process.env.GEMINI_API_KEY_2);
-    push(process.env.GEMINI_API_KEY_3);
     push(adminKey);
   }
 

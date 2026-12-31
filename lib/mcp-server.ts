@@ -111,10 +111,10 @@ export const MCP_TOOLS = [
         },
         voiceName: {
           type: 'string',
-          enum: ['Charon', 'Puck', 'Kore', 'Zephyr'],
+          enum: ['Charon', 'Puck', 'Fenrir', 'Orus', 'Alnilam', 'Kore', 'Zephyr'],
           default: 'Charon',
           description:
-            'Voice persona: Kore (Nusrat - Female Brand), Puck (Tanvir - Male Tech), Charon (Rashed - Deep Documentary), Zephyr (Tasnim - Storyteller).',
+            'Voice persona (5 Male + 2 Female): Charon (Rashed - Deep Baritone Male), Puck (Tanvir - Dynamic Male), Fenrir (Farhan - Bold Male), Orus (Omar - Clear Consultant Male), Alnilam (Arif - Deep Narrator Male), Kore (Nusrat - Female Brand), Zephyr (Tasnim - Female Storyteller).',
         },
         durationSec: {
           type: 'number',

@@ -1,4 +1,11 @@
-export type VoicePersonaId = 'Kore' | 'Puck' | 'Charon' | 'Zephyr';
+export type VoicePersonaId =
+  | 'Charon'
+  | 'Puck'
+  | 'Fenrir'
+  | 'Orus'
+  | 'Alnilam'
+  | 'Kore'
+  | 'Zephyr';
 
 export type VoiceTone =
   | 'commercial'
@@ -68,6 +75,39 @@ export const VOICE_PERSONAS: VoicePersona[] = [
     stylePrompt:
       'Energetic, confident Bangladeshi male tech presenter speaking natural fluent Bengali with crisp emphasis on key product benefits',
     speechRateDefault: 1.02,
+  },
+  {
+    id: 'Fenrir',
+    nameBn: 'ফারহান কবির (Fenrir · দৃঢ় পুরুষ কণ্ঠ · ফ্রি)',
+    nameEn: 'Farhan Kabir (Fenrir · Bold Male · Free)',
+    gender: 'Male',
+    roleBn: 'দৃঢ় ও আত্মবিশ্বাসী বিজনেস/অ্যাড ভয়েসওভার (১০০% ফ্রি)',
+    roleEn: 'Bold, authoritative Bangladeshi male promo & business voice (100% Free)',
+    stylePrompt:
+      'Strong, confident, crisp Bangladeshi male voice with commanding delivery for high-trust ads and business demos',
+    speechRateDefault: 1.0,
+  },
+  {
+    id: 'Orus',
+    nameBn: 'ওমর ফারুক (Orus · স্পষ্ট কনসালটেন্ট · ফ্রি)',
+    nameEn: 'Omar Faruk (Orus · Clear Consultant · Free)',
+    gender: 'Male',
+    roleBn: 'ভদ্র, স্পষ্ট ও আন্তরিক কাস্টমার কনসালটেন্ট কণ্ঠ (১০০% ফ্রি)',
+    roleEn: 'Clear, polite Bangladeshi male consultant voice (100% Free)',
+    stylePrompt:
+      'Polite, clear, trustworthy Bangladeshi male consultant speaking natural conversational Dhaka Bengali',
+    speechRateDefault: 1.0,
+  },
+  {
+    id: 'Alnilam',
+    nameBn: 'আরিফ মাহমুদ (Alnilam · গম্ভীর ন্যারেটর · ফ্রি)',
+    nameEn: 'Arif Mahmud (Alnilam · Deep Narrator · Free)',
+    gender: 'Male',
+    roleBn: 'গম্ভীর ডকুমেন্টারি ও প্রিমিয়াম ব্র্যান্ড ন্যারেটর (১০০% ফ্রি)',
+    roleEn: 'Measured deep Bangladeshi male documentary & executive narrator (100% Free)',
+    stylePrompt:
+      'Calm, measured, deep Bangladeshi male narrator with dignified executive pacing and clean Bengali diction',
+    speechRateDefault: 0.98,
   },
   {
     id: 'Kore',
