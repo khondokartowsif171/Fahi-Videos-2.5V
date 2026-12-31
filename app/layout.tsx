@@ -30,7 +30,7 @@ const FAHI_JSONLD = {
         "@type": "Offer",
         price: "0",
         priceCurrency: "USD",
-        description: "Free in-browser AI video studio & 10-tool public MCP connector",
+        description: "Free in-browser AI video studio & 12-tool public MCP connector",
       },
     },
     {
@@ -41,7 +41,7 @@ const FAHI_JSONLD = {
           name: "What can Fahi-Videos AI Studio & MCP generate?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Fahi-Videos generates 100% free natural Bangladeshi Bengali TTS voiceovers, viral UGC video ad storyboards, Bangla script adaptations, .SRT subtitles, Fahi-Cut timelines, HD thumbnails, studio WAV SFX, and extracts multi-platform social reels via browser UI or its 10-tool MCP server.",
+            text: "Fahi-Videos generates 100% free natural Bangladeshi Bengali TTS voiceovers, viral UGC video ad storyboards, Bangla script adaptations, .SRT subtitles, Fahi-Cut timelines, HD thumbnails, studio WAV SFX, and extracts multi-platform social reels via browser UI or its 12-tool MCP server.",
           },
         },
         {
@@ -101,7 +101,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Fahi-Videos AI Studio & MCP — Free Bengali TTS & Video Studio",
     description:
-      "100% free AI video studio: Bengali TTS, UGC storyboards, reel extractor, Fahi-Cut timelines & 10-tool MCP server.",
+      "100% free AI video studio: Bengali TTS, UGC storyboards, reel extractor, Fahi-Cut timelines & 12-tool MCP server.",
     images: ["/icon-512.png"],
   },
   manifest: process.env.FAHI_EMBEDDED === "1" ? undefined : "/manifest.json",

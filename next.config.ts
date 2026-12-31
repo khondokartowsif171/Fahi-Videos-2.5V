@@ -34,6 +34,12 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async redirects() {
+    return [
+      { source: '/privacy', destination: 'https://auraajenticai.cloud/privacy', permanent: true },
+      { source: '/terms', destination: 'https://auraajenticai.cloud/terms', permanent: true },
+    ];
+  },
   async rewrites() {
     return [
       {
